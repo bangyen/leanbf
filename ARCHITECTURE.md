@@ -43,6 +43,15 @@ control-flow parser is trusted at run time.
 cell operations are total: `modifyCell`, `incVal`, `decVal`, `incPtr`,
 `decPtr`, and `currentVal`.
 
+### Cell Arithmetic (`LeanBF.Core.Cells`)
+
+`Cells` is what `+`, `-` and `,` do to a cell, and `stepWith` is the semantics
+with that as a parameter. `Cells.unbounded` gives back `step`, which
+`Theory.Cells` proves, and `Cells.byte` wraps round at both ends, as many
+programs in circulation expect. The computability theorems are about `step`;
+only the finite machine and the run loop are generic, since nothing in them
+depends on what `+` does.
+
 ### The Finite State (`LeanBF.Core.FinState`)
 
 `FinState` is the same machine with a tape that is finite data: `left`,
@@ -64,7 +73,7 @@ it. `Main.lean` repeats it until the program is spent, which is all the
 bound, as a program may not halt; the proof is about `runRounds`, the same
 rounds counted.
 
-`Instruction`, `State`, `FinState`, `Parser` and `Runner` import nothing from
+`Instruction`, `State`, `Cells`, `FinState`, `Parser` and `Runner` import nothing from
 Mathlib, and should stay that way: anything they import is compiled into the
 executable.
 
@@ -160,8 +169,10 @@ project convention that `Core` files contain only definitions.
   (`runsTo_deterministic`, by induction on the run). The output corollaries
   (`runsTo_output_deterministic`, `runsTo_output_function`) say a program is
   a function from its input stream to its output stream.
+- `Theory/Cells.lean`: with unbounded cells, `stepWith` is `step` and
+  `RunsToWith` is `RunsTo`.
 - `Theory/FinState.lean`: the finite machine agrees with the infinite one.
-  `step_toState` says `toState` commutes with a step, so the two run in
+  `step_toState` (`stepWith_toState` for any cells) says `toState` commutes with a step, so the two run in
   lockstep, and `runsTo_toState_iff` turns a run into a search: `RunsTo`
   holds exactly when `runWithin` returns that state for some bound.
   `runsTo_ofInput_iff` and `halts_ofInput_iff` state it from a blank tape.
@@ -174,9 +185,10 @@ project convention that `Core` files contain only definitions.
   and a bounded run as primitive recursive functions. The program is an
   argument, so a single function interprets every program.
 - `Theory/Runner.lean`: the run loop is correct. No command reads the output,
-  so older output can be set aside and put back (`step_addOutput`), and
-  `runRounds_correct` follows: the rounds finish with a given output exactly
-  when the program halts with it.
+  so older output can be set aside and put back (`stepWith_addOutput`),
+  and `runRoundsWith_correct` follows for any cells: the rounds finish with a given output exactly
+  when the program halts with it. `runRounds_correct` is the unbounded case,
+  stated with `RunsTo`.
 - `Theory/Computability.lean`: Brainfuck computes exactly the partial
   recursive functions. `evalProg` tries each step bound in turn, and
   determinism makes the output it finds the only one, so it is partial
@@ -578,7 +590,7 @@ being about the compiler rather than about that construction.
 
 ## Project Structure
 
-- `LeanBF/Core`: Definitions (Instruction, State, FinState, Semantics,
+- `LeanBF/Core`: Definitions (Instruction, State, Cells, FinState, Semantics,
   Minsky, Register, Compiler, Parser, Runner).
 - `LeanBF/Theory`: Theorems. The completeness half — tape algebra, semantics,
   determinism, loop machinery, invariance, the dispatch simulation — the

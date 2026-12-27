@@ -14,8 +14,8 @@ which whatever was written is handed over and the output emptied. That lets
 output appear as it is produced, and keeps it from piling up in memory.
 
 The command itself only repeats `runRound` until the program is spent and
-writes the numbers it returns. `Theory.Runner` proves that this gives the
-output of `RunsTo`, so what is left to trust is the reading and writing of
+writes the numbers it returns. It works for any cell arithmetic, and
+`Theory.Runner` proves that it gives the output of the program's run, so what is left to trust is the reading and writing of
 bytes, and Lean's compiler.
 
 Nothing here imports Mathlib, which keeps the executable small.
@@ -32,26 +32,28 @@ namespace LeanBF
 /-- Run for `n` steps, or until the program halts. Unlike
     `FinState.runWithin` this returns the configuration either way, so a run
     can be resumed. -/
-def runSteps : Nat → Program → FinState → Program × FinState
+def runSteps (cells : Cells) : Nat → Program → FinState → Program × FinState
   | 0, prog, s => (prog, s)
   | _ + 1, [], s => ([], s)
   | n + 1, instr :: rest, s =>
-    match FinState.step (instr :: rest) s with
+    match FinState.stepWith cells (instr :: rest) s with
     | none => (instr :: rest, s)
-    | some (prog', s') => runSteps n prog' s'
+    | some (prog', s') => runSteps cells n prog' s'
 
 /-- Run for `size` steps, returning the output written, earliest first, and
     the configuration to go on from, with its output emptied. -/
-def runRound (size : Nat) (prog : Program) (s : FinState) : List Nat × Program × FinState :=
-  let c := runSteps size prog s
+def runRound (cells : Cells) (size : Nat) (prog : Program) (s : FinState) :
+    List Nat × Program × FinState :=
+  let c := runSteps cells size prog s
   (c.2.output.reverse, c.1, { c.2 with output := [] })
 
 /-- Run `k` rounds, joining what they wrote. -/
-def runRounds (size : Nat) : Nat → Program → FinState → List Nat × Program × FinState
+def runRounds (cells : Cells) (size : Nat) :
+    Nat → Program → FinState → List Nat × Program × FinState
   | 0, prog, s => ([], prog, s)
   | k + 1, prog, s =>
-    let r := runRound size prog s
-    let r' := runRounds size k r.2.1 r.2.2
+    let r := runRound cells size prog s
+    let r' := runRounds cells size k r.2.1 r.2.2
     (r.1 ++ r'.1, r'.2)
 
 end LeanBF

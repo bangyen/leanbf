@@ -3,8 +3,7 @@ Copyright (c) 2026 Bangyen Pham. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Bangyen Pham
 -/
-import LeanBF.Core.Instruction
-import LeanBF.Core.State
+import LeanBF.Core.Cells
 
 /-!
 # The Finite Machine State
@@ -30,7 +29,8 @@ the run goes on; here it does not.
 * `FinState.setCell`: Replace the current cell.
 * `FinState.moveRight`: Move the pointer right.
 * `FinState.moveLeft`: Move the pointer left.
-* `FinState.step`: A single step of the machine.
+* `FinState.stepWith`: A single step of the machine, for given cell arithmetic.
+* `FinState.step`: The same with unbounded cells.
 * `FinState.runWithin`: The halting state, if reached within a step bound.
 -/
 
@@ -96,20 +96,25 @@ def moveLeft (s : FinState) : FinState :=
     cell := s.left.headD 0
     right := s.cell :: s.right }
 
-/-- A single step of the machine, clause for clause the one in
-    `Core.Semantics`. -/
-def step (prog : Program) (s : FinState) : Option (Program × FinState) :=
+/-- A single step of the machine with the given cell arithmetic, clause for
+    clause the one in `Core.Cells`. -/
+def stepWith (cells : Cells) (prog : Program) (s : FinState) : Option (Program × FinState) :=
   match prog with
   | [] => none
   | .inc_ptr :: rest => some (rest, s.moveRight)
   | .dec_ptr :: rest => some (rest, s.moveLeft)
-  | .inc_val :: rest => some (rest, s.setCell (s.cell + 1))
-  | .dec_val :: rest => some (rest, s.setCell (s.cell - 1))
+  | .inc_val :: rest => some (rest, s.setCell (cells.incr s.cell))
+  | .dec_val :: rest => some (rest, s.setCell (cells.decr s.cell))
   | .read :: rest =>
-    some (rest, { s.setCell (s.input.headD 0) with input := s.input.tail })
+    some (rest, { s.setCell (cells.store (s.input.headD 0)) with input := s.input.tail })
   | .write :: rest => some (rest, { s with output := s.cell :: s.output })
   | .loop body :: rest =>
     if s.cell = 0 then some (rest, s) else some (body ++ [.loop body] ++ rest, s)
+
+/-- A single step with unbounded cells, which is the step of
+    `Core.Semantics`. -/
+def step (prog : Program) (s : FinState) : Option (Program × FinState) :=
+  stepWith .unbounded prog s
 
 /-- Run for at most `n` steps, returning the final state if the program has
     halted by then and `none` if it has not. -/

@@ -5,6 +5,7 @@ Authors: Bangyen Pham
 -/
 import Tests.Arith
 import Tests.BodyLoop
+import Tests.Cells
 import Tests.Compiler
 import Tests.Completeness
 import Tests.Computability

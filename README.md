@@ -61,13 +61,15 @@ echo 'Hello' | lake exe leanbf cat.bf
 ```
 
 What `leanbf` writes is proved to be the output of the program's halting run
-(`runRounds_correct`). That leaves the reading and writing of bytes, and
+(`runRounds_correct`, or `runRoundsWith_correct` with `--wrap`). That leaves the reading and writing of bytes, and
 Lean's compiler, to trust.
 
 It follows the semantics the theorems use, which some programs do not expect:
 
-- **Cells do not wrap.** They hold numbers of any size, and `-` leaves `0` at
-  `0`. A number written is reduced to a byte.
+- **Cells do not wrap** unless you ask. They hold numbers of any size, and `-`
+  leaves `0` at `0`. Many programs expect bytes instead, where `255 + 1` is `0`
+  and `0 - 1` is `255`: run those with `lake exe leanbf --wrap FILE`. Either way,
+  a number written is reduced to a byte.
 - **Input is read up front.** A program containing `,` starts once all its
   input has arrived. After the end of the input, `,` reads `0`.
 - **Very long files fail.** The parser can overflow the stack on a file much
@@ -128,8 +130,9 @@ Brainfuck's informal specification leaves some details open. LeanBF chooses:
 | Brackets | Paired when the program is parsed, so a loop is a tree |
 | Halting | No instructions are left to run |
 
-The theorems are about this version of the language. In particular, they are
-not about 8-bit cells.
+The computability theorems are about this version of the language, not about
+8-bit cells. `leanbf --wrap` runs a second version that differs only in the
+arithmetic of a cell (`Core.Cells`).
 
 The compiled programs show that a program exists; they are not meant to be run.
 They keep all their data in two numbers built from powers of primes, which are
@@ -162,8 +165,9 @@ The code follows Mathlib's naming conventions. The guard scripts come from
 
 Pull requests are welcome. Some open directions:
 
-- **8-bit cells**: a second machine whose cells wrap at 255, for `leanbf` to
-  run the many programs that expect it.
+- **Computability with 8-bit cells**: whether Brainfuck with wrapping cells
+  computes the same functions. The compiler here keeps a whole counter in one
+  cell, so it would need to spread each counter over many.
 - **Composable idioms**: the idiom theorems describe a program that is only the
   idiom. Restated for an idiom inside a larger program, they could be used to
   verify real programs.

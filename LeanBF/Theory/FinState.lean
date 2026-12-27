@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Bangyen Pham
 -/
 import LeanBF.Core.FinState
+import LeanBF.Theory.Cells
 import LeanBF.Theory.Loader
 
 /-!
@@ -28,7 +29,8 @@ bound, through values of a computable function on finite data.
 * `toState_moveRight`: Moving right is `State.incPtr`.
 * `toState_moveLeft`: Moving left is `State.decPtr`.
 * `toState_ofInput`: The blank finite tape is the blank tape.
-* `step_toState`: The two machines take the same step.
+* `stepWith_toState`: The two machines take the same step, for any cells.
+* `step_toState`: The same with unbounded cells.
 * `runsTo_of_runWithin`: A bounded finite run is a run.
 * `runWithin_of_runsTo`: Every run is a bounded finite run.
 * `runsTo_toState_iff`: Runs are exactly the bounded finite runs.
@@ -128,10 +130,12 @@ theorem toState_ofInput (input : List Nat) :
   · rfl
   · rfl
 
-/-- The two machines take the same step: stepping the finite state and then
-    reading it as a `State` is reading it first and then stepping. -/
-theorem step_toState (prog : Program) (s : FinState) :
-    LeanBF.step prog s.toState = (step prog s).map fun c => (c.1, c.2.toState) := by
+/-- The two machines take the same step, whatever a cell holds: stepping the
+    finite state and then reading it as a `State` is reading it first and then
+    stepping. -/
+theorem stepWith_toState (cells : Cells) (prog : Program) (s : FinState) :
+    LeanBF.stepWith cells prog s.toState =
+      (stepWith cells prog s).map fun c => (c.1, c.2.toState) := by
   have hcur := toState_currentVal s
   -- `modifyCell` applies its function where `setCell` stores the result.
   have hmod : ∀ f : Nat → Nat, s.toState.modifyCell f = (s.setCell (f s.cell)).toState := by
@@ -154,15 +158,11 @@ theorem step_toState (prog : Program) (s : FinState) :
       exact congrArg (fun t => some (rest, t)) (toState_moveRight s).symm
   | .dec_ptr :: rest =>
       exact congrArg (fun t => some (rest, t)) (toState_moveLeft s).symm
-  | .inc_val :: rest => exact congrArg (fun t => some (rest, t)) (hmod (· + 1))
-  | .dec_val :: rest => exact congrArg (fun t => some (rest, t)) (hmod (· - 1))
+  | .inc_val :: rest => exact congrArg (fun t => some (rest, t)) (hmod cells.incr)
+  | .dec_val :: rest => exact congrArg (fun t => some (rest, t)) (hmod cells.decr)
   | .read :: rest =>
-      rcases s with ⟨p, l, c, r, input, out⟩
-      cases input with
-      | nil =>
-          exact congrArg (fun t => some (rest, t)) (toState_setCell ⟨p, l, c, r, [], out⟩ 0).symm
-      | cons x xs =>
-          exact congrArg (fun t => some (rest, t)) (toState_setCell ⟨p, l, c, r, xs, out⟩ x).symm
+      exact congrArg (fun t => some (rest, t))
+        (toState_setCell { s with input := s.input.tail } _).symm
   | .write :: rest =>
       change some (rest, { s.toState with output := s.toState.currentVal :: s.output }) = _
       rw [hcur]
@@ -174,6 +174,11 @@ theorem step_toState (prog : Program) (s : FinState) :
       by_cases h : s.cell = 0
       · rw [if_pos h, if_pos h]; rfl
       · rw [if_neg h, if_neg h]; rfl
+
+/-- The two machines take the same step, with unbounded cells. -/
+theorem step_toState (prog : Program) (s : FinState) :
+    LeanBF.step prog s.toState = (step prog s).map fun c => (c.1, c.2.toState) :=
+  (stepWith_unbounded prog s.toState).symm.trans (stepWith_toState .unbounded prog s)
 
 /-- A finite run that halts within its bound is a run of the machine. -/
 theorem runsTo_of_runWithin : ∀ (n : Nat) (prog : Program) (s t : FinState),

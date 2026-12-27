@@ -173,7 +173,8 @@ theorem step_cons (i : Instruction) (rest : Program) (s : FinState) :
   cases i with
   | loop body =>
       rw [encodeInstr, if_neg (by omega), if_neg (by omega), if_neg (by omega),
-        if_neg (by omega), if_neg (by omega), if_neg (by omega), FinState.step, loopBody]
+        if_neg (by omega), if_neg (by omega), if_neg (by omega), FinState.step,
+        FinState.stepWith, loopBody]
       by_cases h : s.cell = 0
       · rw [if_pos h, if_pos h]
       · rw [if_neg h, if_neg h, List.append_assoc, List.singleton_append]

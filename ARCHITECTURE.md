@@ -55,6 +55,19 @@ equality of states rather than an equality up to translation.
 steps and `none` otherwise. `run` returns a state either way, which does not
 say whether the program had finished.
 
+### The Run Loop (`LeanBF.Core.Runner`)
+
+`runRound` runs a fixed number of steps and hands over what was written,
+emptying the output, so a long run streams its output and does not hold on to
+it. `Main.lean` repeats it until the program is spent, which is all the
+`leanbf` command does besides reading and writing bytes. The loop there has no
+bound, as a program may not halt; the proof is about `runRounds`, the same
+rounds counted.
+
+`Instruction`, `State`, `FinState`, `Parser` and `Runner` import nothing from
+Mathlib, and should stay that way: anything they import is compiled into the
+executable.
+
 ### Semantics (`LeanBF.Core.Semantics`)
 
 `step : Program → State → Option (Program × State)` is the small-step
@@ -160,6 +173,10 @@ project convention that `Core` files contain only definitions.
 - `Theory/Interpreter.lean`: `finStep_primrec` and `runWithin_primrec`, a step
   and a bounded run as primitive recursive functions. The program is an
   argument, so a single function interprets every program.
+- `Theory/Runner.lean`: the run loop is correct. No command reads the output,
+  so older output can be set aside and put back (`step_addOutput`), and
+  `runRounds_correct` follows: the rounds finish with a given output exactly
+  when the program halts with it.
 - `Theory/Computability.lean`: Brainfuck computes exactly the partial
   recursive functions. `evalProg` tries each step bound in turn, and
   determinism makes the output it finds the only one, so it is partial
@@ -556,7 +573,7 @@ being about the compiler rather than about that construction.
 ## Project Structure
 
 - `LeanBF/Core`: Definitions (Instruction, State, FinState, Semantics,
-  Minsky, Register, Compiler, Parser).
+  Minsky, Register, Compiler, Parser, Runner).
 - `LeanBF/Theory`: Theorems. The completeness half — tape algebra, semantics,
   determinism, loop machinery, invariance, the dispatch simulation — the
   undecidability half, in `Trace`, `Embed`, `Transfer`, `Arith`, `Godel`,

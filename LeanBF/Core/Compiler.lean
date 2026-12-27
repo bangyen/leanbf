@@ -6,6 +6,7 @@ Authors: Bangyen Pham
 import LeanBF.Core.Instruction
 import LeanBF.Core.Minsky
 import LeanBF.Core.State
+import Mathlib.Data.Int.Basic
 
 /-!
 # The Minsky-to-Brainfuck Compiler

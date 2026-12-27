@@ -5,6 +5,7 @@ Authors: Bangyen Pham
 -/
 import LeanBF.Core.Instruction
 import LeanBF.Core.State
+import Mathlib.Data.Int.Basic
 
 /-!
 # Operational Semantics

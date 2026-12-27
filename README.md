@@ -60,6 +60,9 @@ The headline results, with the supporting machinery documented in
   not slow down later reads. Every step agrees exactly with `step`
   (`FinState.step_toState`), so a run exists exactly when a bounded finite
   run finds it (`FinState.runsTo_toState_iff`).
+- **A verified command** (`leanbf`): the finite machine compiled to an
+  executable that runs `.bf` files, proved to write exactly what the program
+  outputs (`runRounds_correct`).
 - **A primitive recursive interpreter** (`Theory.Interpreter`): programs and
   finite states are numbered (`Theory.Encoding`), and one primitive recursive
   function runs any program for any bounded number of steps
@@ -196,6 +199,29 @@ lake lint           # Runs the linter
 ./scripts/check_all.sh  # Runs the repository guard checks
 ./scripts/check_axioms.sh  # After a build: only standard axioms are used
 ```
+
+## Running a Program
+
+`leanbf` runs a Brainfuck source file, with input from standard input:
+
+```bash
+lake exe leanbf hello.bf
+```
+
+It runs the machine the theorems are about. `runRounds_correct` says that what
+it writes is the output of the program's halting run, so what is left to trust
+is the reading and writing of bytes, and Lean's compiler. The executable does
+not link Mathlib.
+
+It follows this project's semantics, which some programs do not expect:
+
+- Cells are unbounded and `-` leaves `0` at `0`, so a program that relies on a
+  cell wrapping round at 255 behaves differently. A number written is reduced
+  to a byte.
+- `,` reads `0` at the end of the input. A program containing `,` is started
+  only once all of its input has arrived, so it cannot hold a conversation.
+- The parser recurses once per character, so a source file much longer than
+  100,000 characters can overflow the stack.
 
 ## Contributing
 

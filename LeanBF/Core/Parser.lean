@@ -28,6 +28,7 @@ and an unmatched `]` ends the program.
 
 * `parseAux`: Fuel-driven parser returning a program and the unconsumed input.
 * `parse`: Parse a `String` into a `Program`.
+* `bracketsBalanced`: Whether every bracket in the source has a partner.
 -/
 
 namespace LeanBF
@@ -61,5 +62,15 @@ def parseAux : Nat → List Char → Program × List Char
     always enough fuel, since every recursive call consumes a character. -/
 def parse (source : String) : Program :=
   (parseAux source.toList.length source.toList).1
+
+/-- Whether every bracket has a partner, given how many are already open.
+    `parse` accepts any input, so a caller that wants to report a stray
+    bracket has to ask. -/
+def bracketsBalanced : (depth : Nat) → List Char → Bool
+  | depth, [] => depth == 0
+  | depth, '[' :: rest => bracketsBalanced (depth + 1) rest
+  | 0, ']' :: _ => false
+  | depth + 1, ']' :: rest => bracketsBalanced depth rest
+  | depth, _ :: rest => bracketsBalanced depth rest
 
 end LeanBF

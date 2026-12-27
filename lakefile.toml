@@ -2,7 +2,7 @@ name = "leanbf"
 version = "1.0.0"
 description = "Formal Lean 4 verification of the Brainfuck esolang focusing on Turing completeness"
 keywords = ["math", "esolang", "formal-verification", "programming-languages"]
-defaultTargets = ["LeanBF", "Tests"]
+defaultTargets = ["LeanBF", "Tests", "leanbf"]
 lintDriver = "batteries/runLinter"
 testDriver = "Tests"
 
@@ -29,3 +29,7 @@ name = "LeanBF"
 
 [[lean_lib]]
 name = "Tests"
+
+[[lean_exe]]
+name = "leanbf"
+root = "Main"

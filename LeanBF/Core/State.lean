@@ -4,8 +4,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Bangyen Pham
 -/
 import LeanBF.Core.Instruction
-import Mathlib.Data.Int.Basic
-
 /-!
 # The Machine State
 

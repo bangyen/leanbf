@@ -76,7 +76,7 @@ It follows the semantics the theorems use, which some programs do not expect:
 ## How the proof works
 
 ```mermaid
-flowchart LR
+flowchart TB
     F["Partial recursive<br/>function"] --> R["Register<br/>machine"]
     R --> M["Two-counter<br/>Minsky machine"]
     M --> B["Brainfuck<br/>program"]

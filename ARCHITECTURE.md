@@ -43,6 +43,18 @@ control-flow parser is trusted at run time.
 cell operations are total: `modifyCell`, `incVal`, `decVal`, `incPtr`,
 `decPtr`, and `currentVal`.
 
+### The Finite State (`LeanBF.Core.FinState`)
+
+`FinState` is the same machine with a tape that is finite data: `left`,
+`cell` and `right`, with both lists nearest cell first and `0` past their
+ends. `toState` reads it as a `State`. The pointer is kept as an `Int` even
+though the lists do not need it, because that makes the correspondence an
+equality of states rather than an equality up to translation.
+
+`FinState.runWithin n p s` returns the halting state if `p` halts within `n`
+steps and `none` otherwise. `run` returns a state either way, which does not
+say whether the program had finished.
+
 ### Semantics (`LeanBF.Core.Semantics`)
 
 `step : Program → State → Option (Program × State)` is the small-step
@@ -135,6 +147,11 @@ project convention that `Core` files contain only definitions.
   (`runsTo_deterministic`, by induction on the run). The output corollaries
   (`runsTo_output_deterministic`, `runsTo_output_function`) say a program is
   a function from its input stream to its output stream.
+- `Theory/FinState.lean`: the finite machine agrees with the infinite one.
+  `step_toState` says `toState` commutes with a step, so the two run in
+  lockstep, and `runsTo_toState_iff` turns a run into a search: `RunsTo`
+  holds exactly when `runWithin` returns that state for some bound.
+  `runsTo_ofInput_iff` and `halts_ofInput_iff` state it from a blank tape.
 - `Theory/Displacement.lean`: syntactic pointer bounds. `disp` returns a
   program's `(net, lo, hi)` pointer offsets, or `none` for a loop whose body
   has non-zero net displacement, since such a loop moves further on every
@@ -522,8 +539,8 @@ being about the compiler rather than about that construction.
 
 ## Project Structure
 
-- `LeanBF/Core`: Definitions (Instruction, State, Semantics, Minsky,
-  Register, Compiler, Parser).
+- `LeanBF/Core`: Definitions (Instruction, State, FinState, Semantics,
+  Minsky, Register, Compiler, Parser).
 - `LeanBF/Theory`: Theorems. The completeness half — tape algebra, semantics,
   determinism, loop machinery, invariance, the dispatch simulation — the
   undecidability half, in `Trace`, `Embed`, `Transfer`, `Arith`, `Godel`,

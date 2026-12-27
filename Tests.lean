@@ -12,6 +12,7 @@ import Tests.Determinism
 import Tests.Displacement
 import Tests.Equivalence
 import Tests.Examples
+import Tests.FinState
 import Tests.Godel
 import Tests.Idioms
 import Tests.IfZeroElse

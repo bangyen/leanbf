@@ -10,6 +10,7 @@ import LeanBF.Theory.Determinism
 import LeanBF.Theory.Displacement
 import LeanBF.Theory.Embed
 import LeanBF.Theory.Equivalence
+import LeanBF.Theory.FinState
 import LeanBF.Theory.Godel
 import LeanBF.Theory.Idioms
 import LeanBF.Theory.IfZeroElse

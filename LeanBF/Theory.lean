@@ -9,11 +9,13 @@ import LeanBF.Theory.Completeness
 import LeanBF.Theory.Determinism
 import LeanBF.Theory.Displacement
 import LeanBF.Theory.Embed
+import LeanBF.Theory.Encoding
 import LeanBF.Theory.Equivalence
 import LeanBF.Theory.FinState
 import LeanBF.Theory.Godel
 import LeanBF.Theory.Idioms
 import LeanBF.Theory.IfZeroElse
+import LeanBF.Theory.Interpreter
 import LeanBF.Theory.Invariance
 import LeanBF.Theory.Loader
 import LeanBF.Theory.Loop

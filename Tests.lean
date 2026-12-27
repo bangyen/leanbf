@@ -16,6 +16,7 @@ import Tests.FinState
 import Tests.Godel
 import Tests.Idioms
 import Tests.IfZeroElse
+import Tests.Interpreter
 import Tests.Invariance
 import Tests.Loader
 import Tests.Loop

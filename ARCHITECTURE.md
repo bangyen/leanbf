@@ -152,6 +152,14 @@ project convention that `Core` files contain only definitions.
   lockstep, and `runsTo_toState_iff` turns a run into a search: `RunsTo`
   holds exactly when `runWithin` returns that state for some bound.
   `runsTo_ofInput_iff` and `halts_ofInput_iff` state it from a blank tape.
+- `Theory/Encoding.lean`: programs as numbers, bijectively. The commands that
+  hold nothing are `0` to `5` and a loop is its body's number plus `6`, while
+  lists are numbered the way Mathlib does it. The nesting of programs inside
+  instructions is handled once, in the bijection; after that, taking a loop's
+  body out is subtracting `6`, so nothing downstream recurses through it.
+- `Theory/Interpreter.lean`: `finStep_primrec` and `runWithin_primrec`, a step
+  and a bounded run as primitive recursive functions. The program is an
+  argument, so a single function interprets every program.
 - `Theory/Displacement.lean`: syntactic pointer bounds. `disp` returns a
   program's `(net, lo, hi)` pointer offsets, or `none` for a loop whose body
   has non-zero net displacement, since such a loop moves further on every

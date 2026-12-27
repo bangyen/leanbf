@@ -58,6 +58,10 @@ The headline results, with the supporting machinery documented in
   not slow down later reads. Every step agrees exactly with `step`
   (`FinState.step_toState`), so a run exists exactly when a bounded finite
   run finds it (`FinState.runsTo_toState_iff`).
+- **A primitive recursive interpreter** (`Theory.Interpreter`): programs and
+  finite states are numbered (`Theory.Encoding`), and one primitive recursive
+  function runs any program for any bounded number of steps
+  (`runWithin_primrec`).
 - **The Minsky machine model** (`Core.Minsky`): a two-counter machine with
   `inc`/`jzdec` instructions and its own `RunsTo` closure.
 - **The compiler** (`Core.Compiler`): a total translation of any Minsky
@@ -123,7 +127,7 @@ Open work only. What the project has already proved is described under
 
 | Task | Priority | Notes |
 | :--- | :--- | :--- |
-| **Exactly the computable functions** | Medium | `brainfuck_computes` gives a program for every partial recursive function; the converse says every program computes one. `Core.FinState` already replaces the tape with finite data and turns "the program halts" into a search over a step bound. What is left is to encode `Program` and `FinState` as numbers and prove one step computable, where the nested instruction list inside `loop` is the difficulty. The encoding would also let undecidability be stated over all programs. |
+| **Exactly the computable functions** | Medium | `brainfuck_computes` gives a program for every partial recursive function; the converse says every program computes one. `runWithin_primrec` already interprets any program for a bounded number of steps, and `runsTo_toState_iff` turns "the program halts" into a search over the bound. What is left is to run that search and state the result, along with undecidability over all programs rather than one fixed program. |
 | **Idioms as composable fragments** | Low | The idiom theorems are stated on a program that is exactly the idiom, so `runsTo_moveLoop` says what `[->+<]` does when it is the whole program, not when it sits inside one. The compiler layer solved this already — `Theory.Transfer` states its loops with `Reaches` and hypotheses pinning the slots a fragment occupies, precisely so fragments compose — and `RunsTo_append` is the tool. Restating the idioms that way would make them usable for proving things about real programs assembled from them, which is the point of having them. Whether it is worth the restatement depends on there being a program that wants them. |
 | **More Brainfuck programs** | Low | `cat` established that `decide` is not the constraint and that the interesting statements are input-quantified. The obvious next ones are the two-cell adder `,>,[-<+>]<.` (measured: 26 steps on `3, 4`, so well within reach) and `echo`. Neither is likely to teach anything new about the semantics, which is why this is Low rather than a natural successor to the `cat` work — it would be more examples of a thing already demonstrated, not a new kind of result. |
 

@@ -40,15 +40,19 @@ example : ∃ B : Program, ¬ ComputablePred (fun m : Nat =>
     halts B (simState { pc := 0, c1 := 2 ^ m, c2 := 0 })) :=
   brainfuck_halting_undecidable
 
-/-- The universal program computes: it leaves `2 ^ x` in cell `2` for the
-    code's result `x`. -/
-example : ∃ (B : Program), ∀ (c n : Nat),
-    (halts B { State.mkEmpty with input := [Nat.pair c n] } ↔
-      (Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n).Dom) ∧
-    ∀ x ∈ Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n,
-      ∃ t, LeanBF.RunsTo (B, { State.mkEmpty with input := [Nat.pair c n] }) t ∧
-        HaltsWith { pc := 0, c1 := 2 ^ x, c2 := 0 } t ∧ t.output = [] :=
-  universal_brainfuck_input_value
+/-- Brainfuck computes: every `Nat.Partrec` function has a program that
+    reads `n` and writes the value, and nothing else. -/
+example (f : Nat →. Nat) (hf : Nat.Partrec f) : ∃ (B : Program), ∀ (n : Nat),
+    (halts B { State.mkEmpty with input := [n] } ↔ (f n).Dom) ∧
+    ∀ x, (∃ t, LeanBF.RunsTo (B, { State.mkEmpty with input := [n] }) t ∧
+        t.output = [x]) ↔ x ∈ f n :=
+  brainfuck_computes hf
+
+/-- For a total function the program always halts, writing the value. -/
+example : ∃ (B : Program), ∀ (n : Nat),
+    ∃ t, LeanBF.RunsTo (B, { State.mkEmpty with input := [n] }) t ∧ t.output = [n + 1] := by
+  rcases brainfuck_computes (Nat.Partrec.of_primrec Nat.Primrec.succ) with ⟨B, hB⟩
+  exact ⟨B, fun n => ((hB n).2 (n + 1)).mpr (Part.mem_some _)⟩
 
 /-- One Brainfuck program reads a code and its argument and writes the code's
     result, and nothing else. -/

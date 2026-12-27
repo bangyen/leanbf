@@ -12,52 +12,50 @@ import LeanBF.Theory.WriteFree
 import Mathlib.Computability.Halting
 
 /-!
-# A Universal Brainfuck Program
+# Brainfuck Computes, and Its Halting Is Undecidable
 
-Joining the three reductions into one machine.
+Joining the three reductions into one program.
 
-Each piece was proved on its own terms. `universal_machine` gives a register
-machine whose halting is equivalent to a recursive code's;
-`compile_halts_iff` compiles any register machine down to two counters; and
-`runsTo_toMinsky_iff` reads a two-register program as a Minsky machine. This
-module composes them.
+Each piece was proved on its own terms. `machine_computes` gives a register
+machine for any `Nat.Partrec` function; `compile_halts_iff` compiles any
+register machine down to two counters; and `runsTo_toMinsky_iff` reads a
+two-register program as a Minsky machine. This module composes them, for a
+fixed function `f` and an argument `n` that varies: the Minsky program starts
+on `(2 ^ n, 0)`, halts exactly when `f n` is defined, and ends on `2 ^ x` for
+the value `x`.
 
-The result is a single Minsky program whose halting on `(2 ^ Nat.pair c n, 0)`
-is equivalent to code `c` halting on input `n`. Both the program and the
-starting counters are concrete: the counters are a power of two, and the
-program is fixed once and for all, only the input varying.
-
-That is what a reduction needs. Mathlib's `ComputablePred.halting_problem`
-says no computable predicate decides whether a code halts; a decision
-procedure for this machine's halting would give one, since the map from `c`
-and `n` to the starting counter is an ordinary computable function.
+Running a recursive code on an argument is itself such a function, so each
+layer's universal program is an instance rather than a separate argument.
+Its halting on `Nat.pair c n` is equivalent to code `c` halting on `n`, and
+Mathlib's `ComputablePred.halting_problem` says no computable predicate
+decides that.
 
 The compiled program expects its counter already on the tape, as a power of
 two. Prefixing `loadPower` (`Theory.Loader`) reads the exponent from the input
 and computes the power, so the same results hold from a blank tape with an
 ordinary number as the only input.
 
-Suffixing `printLog` (`Theory.Printer`) does the same for the result, which
+Suffixing `printLog` (`Theory.Printer`) does the same for the value, which
 the compiled program leaves on the tape as a power of two. The compiled
 program itself contains no `.` (`Theory.WriteFree`), so what is printed is
-the whole output: `universal_brainfuck_prints` is one Brainfuck program that
-reads a code and its argument and writes what the code returns.
+the whole output. The result is `brainfuck_computes`: for every `Nat.Partrec`
+ `f`, a Brainfuck program that reads `n` and writes `f n`.
 
 ## Theorems
 
-* `universal_minsky_value`: A Minsky machine that halts when a code does,
-  holding its result as a power of two.
+* `minsky_computes`: A Minsky machine for every `Nat.Partrec` function.
 * `universal_minsky`: A Minsky machine whose halting decides any code's.
-* `universal_brainfuck_value`: A Brainfuck program that halts when a code
-  does, holding its result as a power of two.
+* `brainfuck_computes_tape`: A Brainfuck program for every `Nat.Partrec`
+  function, from an encoded tape to an encoded tape.
 * `universal_brainfuck`: A Brainfuck program whose halting decides any
   code's.
+* `brainfuck_computes`: For every `Nat.Partrec` function, a Brainfuck
+  program that reads the argument and writes the value.
 * `universal_brainfuck_prints`: One Brainfuck program that reads a code and
   its argument and writes the code's result.
 * `halting_problem_nat`: The halting problem, over code numbers.
 * `brainfuck_halting_undecidable`: Brainfuck halting is undecidable.
-* `universal_brainfuck_input_value`: The universal program from a blank tape,
-  with its result.
+* `brainfuck_computes_input`: The same from a blank tape, reading input.
 * `universal_brainfuck_input`: The universal program, from a blank tape.
 * `brainfuck_input_halting_undecidable`: Halting is undecidable from a blank
   tape, with only the input varying.
@@ -67,21 +65,22 @@ namespace LeanBF
 
 namespace Register
 
-/-- A single Minsky program that runs every recursive code: it halts exactly
-    when the code does, and then holds `2 ^ x` for the code's result `x`, with
-    the second counter empty. -/
-theorem universal_minsky_value : ∃ (M : LeanBF.Minsky.Program), ∀ (c n : Nat),
-    ((∃ u, LeanBF.Minsky.RunsTo M { pc := 0, c1 := 2 ^ Nat.pair c n, c2 := 0 } u) ↔
-      (Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n).Dom) ∧
-    ∀ x ∈ Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n,
-      ∃ u, LeanBF.Minsky.RunsTo M { pc := 0, c1 := 2 ^ Nat.pair c n, c2 := 0 } u ∧
+/-- A Minsky machine for every `Nat.Partrec` function: started on
+    `(2 ^ n, 0)` it halts exactly when `f n` is defined, and then holds
+    `2 ^ x` for the value `x`, with the second counter empty. -/
+theorem minsky_computes {f : Nat →. Nat} (hf : Nat.Partrec f) :
+    ∃ (M : LeanBF.Minsky.Program), ∀ (n : Nat),
+    ((∃ u, LeanBF.Minsky.RunsTo M { pc := 0, c1 := 2 ^ n, c2 := 0 } u) ↔
+      (f n).Dom) ∧
+    ∀ x ∈ f n,
+      ∃ u, LeanBF.Minsky.RunsTo M { pc := 0, c1 := 2 ^ n, c2 := 0 } u ∧
         u.c1 = 2 ^ x ∧ u.c2 = 0 := by
-  rcases universal_machine_value with ⟨U, hU⟩
+  rcases machine_computes hf with ⟨U, hU⟩
   rcases exists_mentionsBelow U with ⟨R, hR⟩
-  refine ⟨toMinsky (compile U), fun c n => ?_⟩
+  refine ⟨toMinsky (compile U), fun n => ?_⟩
   -- The universal machine's start state is the packing layer's, written out.
-  have hstate : ({ pc := 0, regs := fun i => if i = 0 then Nat.pair c n else 0 } : State)
-      = loopState (Nat.pair c n) 0 := by
+  have hstate : ({ pc := 0, regs := fun i => if i = 0 then n else 0 } : State)
+      = loopState n 0 := by
     refine State.ext rfl (funext fun q => ?_)
     simp only [loopState]
     by_cases hq : q = 0
@@ -97,10 +96,10 @@ theorem universal_minsky_value : ∃ (M : LeanBF.Minsky.Program), ∀ (c n : Nat
     | jzdec r z nz => rw [hc] at this; simp only [instrMentionsBelow] at this ⊢; omega
     | halt => simp only [instrMentionsBelow]
   constructor
-  · rw [minsky_halts_iff U (max R 1) hmax (by omega) (Nat.pair c n), hstate]
-    exact (hU c n).1
+  · rw [minsky_halts_iff U (max R 1) hmax (by omega) n, hstate]
+    exact (hU n).1
   · intro x hx
-    rcases (hU c n).2 x hx with ⟨v, hv, hregs⟩
+    rcases (hU n).2 x hx with ⟨v, hv, hregs⟩
     rw [← hstate] at hv
     rcases minsky_runsTo_packed U (max R 1) hmax (by omega) _ v hv with ⟨u, hu, hc1, hc2⟩
     refine ⟨u, hu, ?_, hc2⟩
@@ -117,24 +116,27 @@ theorem universal_minsky_value : ∃ (M : LeanBF.Minsky.Program), ∀ (c n : Nat
 theorem universal_minsky : ∃ (M : LeanBF.Minsky.Program), ∀ (c n : Nat),
     (∃ u, LeanBF.Minsky.RunsTo M { pc := 0, c1 := 2 ^ Nat.pair c n, c2 := 0 } u) ↔
       (Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n).Dom := by
-  rcases universal_minsky_value with ⟨M, hM⟩
-  exact ⟨M, fun c n => (hM c n).1⟩
+  rcases minsky_computes partrec_evalPacked with ⟨M, hM⟩
+  refine ⟨M, fun c n => ?_⟩
+  have h := (hM (Nat.pair c n)).1
+  simpa only [Nat.unpair_pair] using h
 
 end Register
 
-/-- A single Brainfuck program that runs every recursive code: it halts
-    exactly when the code does, and then holds `2 ^ x` in cell `2` for the
-    code's result `x`, having written nothing. -/
-theorem universal_brainfuck_value : ∃ (B : Program), ∀ (c n : Nat),
-    (halts B (simState { pc := 0, c1 := 2 ^ Nat.pair c n, c2 := 0 }) ↔
-      (Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n).Dom) ∧
-    ∀ x ∈ Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n,
-      ∃ t, RunsTo (B, simState { pc := 0, c1 := 2 ^ Nat.pair c n, c2 := 0 }) t ∧
+/-- A Brainfuck program for every `Nat.Partrec` function: from the tape
+    encoding `2 ^ n` it halts exactly when `f n` is defined, and then holds
+    `2 ^ x` in cell `2` for the value `x`, having written nothing. -/
+theorem brainfuck_computes_tape {f : Nat →. Nat} (hf : Nat.Partrec f) :
+    ∃ (B : Program), ∀ (n : Nat),
+    (halts B (simState { pc := 0, c1 := 2 ^ n, c2 := 0 }) ↔
+      (f n).Dom) ∧
+    ∀ x ∈ f n,
+      ∃ t, RunsTo (B, simState { pc := 0, c1 := 2 ^ n, c2 := 0 }) t ∧
         HaltsWith { pc := 0, c1 := 2 ^ x, c2 := 0 } t ∧ t.output = [] := by
-  rcases Register.universal_minsky_value with ⟨M, hM⟩
-  refine ⟨Compiler.compileProgram M, fun c n =>
-    ⟨(compiled_halts_iff M _).trans (hM c n).1, fun x hx => ?_⟩⟩
-  rcases (hM c n).2 x hx with ⟨u, hu, hc1, hc2⟩
+  rcases Register.minsky_computes hf with ⟨M, hM⟩
+  refine ⟨Compiler.compileProgram M, fun n =>
+    ⟨(compiled_halts_iff M _).trans (hM n).1, fun x hx => ?_⟩⟩
+  rcases (hM n).2 x hx with ⟨u, hu, hc1, hc2⟩
   rcases turingCompleteness_proof M _ u hu with ⟨t, ht, hptr, hflag, h1, h2⟩
   exact ⟨t, ht, ⟨hptr, hflag, h1.trans hc1, h2.trans hc2⟩,
     runsTo_output_of_writeFree _ t ht (writeFree_compileProgram M)⟩
@@ -143,7 +145,7 @@ theorem universal_brainfuck_value : ∃ (B : Program), ∀ (c n : Nat),
     code's halting.
 
     This is the whole argument, end to end. A code becomes a register machine
-    by `universal_machine`, that machine becomes two counters by
+    by `machine_computes`, that machine becomes two counters by
     `compile_halts_iff`, the two counters become a Minsky machine by
     `runsTo_toMinsky_iff`, and the Minsky machine becomes Brainfuck by
     `compiled_halts_iff`. The program is fixed; only the starting tape
@@ -155,8 +157,10 @@ theorem universal_brainfuck_value : ∃ (B : Program), ∀ (c n : Nat),
 theorem universal_brainfuck : ∃ (B : Program), ∀ (c n : Nat),
     halts B (simState { pc := 0, c1 := 2 ^ Nat.pair c n, c2 := 0 }) ↔
       (Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n).Dom := by
-  rcases universal_brainfuck_value with ⟨B, hB⟩
-  exact ⟨B, fun c n => (hB c n).1⟩
+  rcases brainfuck_computes_tape Register.partrec_evalPacked with ⟨B, hB⟩
+  refine ⟨B, fun c n => ?_⟩
+  have h := (hB (Nat.pair c n)).1
+  simpa only [Nat.unpair_pair] using h
 
 /-- The halting problem for recursive codes, restated over their code
     numbers. `ComputablePred.halting_problem` speaks of codes themselves,
@@ -202,27 +206,29 @@ theorem brainfuck_halting_undecidable :
   congr 1
   exact propext (hB c 0)
 
-/-- `universal_brainfuck_value` from a blank tape, reading the code and its
-    argument as one number. -/
-theorem universal_brainfuck_input_value : ∃ (B : Program), ∀ (c n : Nat),
-    (halts B { State.mkEmpty with input := [Nat.pair c n] } ↔
-      (Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n).Dom) ∧
-    ∀ x ∈ Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n,
-      ∃ t, RunsTo (B, { State.mkEmpty with input := [Nat.pair c n] }) t ∧
+/-- `brainfuck_computes_tape` from a blank tape, reading `n` as input. -/
+theorem brainfuck_computes_input {f : Nat →. Nat} (hf : Nat.Partrec f) :
+    ∃ (B : Program), ∀ (n : Nat),
+    (halts B { State.mkEmpty with input := [n] } ↔
+      (f n).Dom) ∧
+    ∀ x ∈ f n,
+      ∃ t, RunsTo (B, { State.mkEmpty with input := [n] }) t ∧
         HaltsWith { pc := 0, c1 := 2 ^ x, c2 := 0 } t ∧ t.output = [] := by
-  rcases universal_brainfuck_value with ⟨B, hB⟩
-  refine ⟨loadPower ++ B, fun c n => ⟨(halts_loadPower_iff B _).trans (hB c n).1,
+  rcases brainfuck_computes_tape hf with ⟨B, hB⟩
+  refine ⟨loadPower ++ B, fun n => ⟨(halts_loadPower_iff B _).trans (hB n).1,
     fun x hx => ?_⟩⟩
-  rcases (hB c n).2 x hx with ⟨t, ht, hfinal⟩
-  exact ⟨t, RunsTo_append B _ t (runsTo_loadPower (Nat.pair c n)) ht, hfinal⟩
+  rcases (hB n).2 x hx with ⟨t, ht, hfinal⟩
+  exact ⟨t, RunsTo_append B _ t (runsTo_loadPower n) ht, hfinal⟩
 
 /-- `universal_brainfuck` from a blank tape: the code and its argument arrive
     as one number on the input stream. -/
 theorem universal_brainfuck_input : ∃ (B : Program), ∀ (c n : Nat),
     halts B { State.mkEmpty with input := [Nat.pair c n] } ↔
       (Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n).Dom := by
-  rcases universal_brainfuck_input_value with ⟨B, hB⟩
-  exact ⟨B, fun c n => (hB c n).1⟩
+  rcases brainfuck_computes_input Register.partrec_evalPacked with ⟨B, hB⟩
+  refine ⟨B, fun c n => ?_⟩
+  have h := (hB (Nat.pair c n)).1
+  simpa only [Nat.unpair_pair] using h
 
 /-- Brainfuck halting is undecidable from a blank tape: there is one program
     for which no computable predicate decides, of a number `m`, whether it
@@ -236,42 +242,59 @@ theorem brainfuck_input_halting_undecidable :
   rcases brainfuck_halting_undecidable with ⟨B, hB⟩
   exact ⟨loadPower ++ B, fun h => hB (h.of_eq fun m => halts_loadPower_iff B m)⟩
 
-/-- One Brainfuck program that runs every recursive code. From a blank tape
-    with `Nat.pair c n` as its only input it halts exactly when code `c`
-    halts on `n`, and it writes `x`, and only `x`, exactly when `x` is what
-    the code returns. -/
+/-- Brainfuck computes every `Nat.Partrec` function. For each `f` there is
+    a program that, from a blank tape with `n` as its only input, halts
+    exactly when `f n` is defined, and whose output is exactly `[x]` when, and
+    only when, `f n` is `x`. -/
+theorem brainfuck_computes {f : Nat →. Nat} (hf : Nat.Partrec f) :
+    ∃ (B : Program), ∀ (n : Nat),
+    (halts B { State.mkEmpty with input := [n] } ↔
+      (f n).Dom) ∧
+    ∀ x, (∃ t, RunsTo (B, { State.mkEmpty with input := [n] }) t ∧
+        t.output = [x]) ↔
+      x ∈ f n := by
+  rcases brainfuck_computes_input hf with ⟨B, hB⟩
+  refine ⟨B ++ printLog, fun n => ?_⟩
+  -- A defined value `x` gives a run that writes exactly `x`.
+  have hprint : ∀ x ∈ f n,
+      ∃ t, RunsTo (B ++ printLog, { State.mkEmpty with input := [n] }) t ∧
+        t.output = [x] := by
+    intro x hx
+    rcases (hB n).2 x hx with ⟨t, ht, ⟨hptr, _, h2, h3⟩, hout⟩
+    exact ⟨_, RunsTo_append printLog t _ ht (runsTo_printLog t x hptr h2 h3),
+      congrArg (x :: ·) hout⟩
+  -- Any halting run passes through a halt of `B`, so `f n` is defined.
+  have hdom : ∀ t, RunsTo (B ++ printLog, { State.mkEmpty with input := [n] }) t →
+      (f n).Dom := by
+    intro t ht
+    rcases runsTo_append_factor _ t ht B printLog _ rfl with ⟨u, hu, _⟩
+    exact (hB n).1.mp ((halts_iff_exists_runsTo B _).mpr ⟨u, hu⟩)
+  refine ⟨(halts_iff_exists_runsTo _ _).trans ⟨fun ⟨t, ht⟩ => hdom t ht, fun hd => ?_⟩,
+    fun x => ⟨fun ⟨t, ht, hout⟩ => ?_, hprint x⟩⟩
+  · rcases Part.dom_iff_mem.mp hd with ⟨x, hx⟩
+    rcases hprint x hx with ⟨t, ht, _⟩
+    exact ⟨t, ht⟩
+  · -- The run is unique, so what it wrote is the value.
+    rcases Part.dom_iff_mem.mp (hdom t ht) with ⟨y, hy⟩
+    rcases hprint y hy with ⟨u, hu, huout⟩
+    rw [runsTo_deterministic _ _ _ ht hu, huout] at hout
+    rw [← List.singleton_inj.mp hout]
+    exact hy
+
+/-- One Brainfuck program that runs every recursive code: `brainfuck_computes`
+    for the function that runs a code on an argument. From a blank tape with
+    `Nat.pair c n` as its only input it halts exactly when code `c` halts on
+    `n`, and it writes `x`, and only `x`, exactly when `x` is what the code
+    returns. -/
 theorem universal_brainfuck_prints : ∃ (B : Program), ∀ (c n : Nat),
     (halts B { State.mkEmpty with input := [Nat.pair c n] } ↔
       (Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n).Dom) ∧
     ∀ x, (∃ t, RunsTo (B, { State.mkEmpty with input := [Nat.pair c n] }) t ∧
         t.output = [x]) ↔
       x ∈ Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n := by
-  rcases universal_brainfuck_input_value with ⟨B, hB⟩
-  refine ⟨B ++ printLog, fun c n => ?_⟩
-  -- A code that returns `x` gives a run that writes exactly `x`.
-  have hprint : ∀ x ∈ Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n,
-      ∃ t, RunsTo (B ++ printLog, { State.mkEmpty with input := [Nat.pair c n] }) t ∧
-        t.output = [x] := by
-    intro x hx
-    rcases (hB c n).2 x hx with ⟨t, ht, ⟨hptr, _, h2, h3⟩, hout⟩
-    exact ⟨_, RunsTo_append printLog t _ ht (runsTo_printLog t x hptr h2 h3),
-      congrArg (x :: ·) hout⟩
-  -- Any halting run passes through a halt of `B`, so the code halts too.
-  have hdom : ∀ t, RunsTo (B ++ printLog, { State.mkEmpty with input := [Nat.pair c n] }) t →
-      (Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n).Dom := by
-    intro t ht
-    rcases runsTo_append_factor _ t ht B printLog _ rfl with ⟨u, hu, _⟩
-    exact (hB c n).1.mp ((halts_iff_exists_runsTo B _).mpr ⟨u, hu⟩)
-  refine ⟨(halts_iff_exists_runsTo _ _).trans ⟨fun ⟨t, ht⟩ => hdom t ht, fun hd => ?_⟩,
-    fun x => ⟨fun ⟨t, ht, hout⟩ => ?_, hprint x⟩⟩
-  · rcases Part.dom_iff_mem.mp hd with ⟨x, hx⟩
-    rcases hprint x hx with ⟨t, ht, _⟩
-    exact ⟨t, ht⟩
-  · -- The run is unique, so what it wrote is what the code returned.
-    rcases Part.dom_iff_mem.mp (hdom t ht) with ⟨y, hy⟩
-    rcases hprint y hy with ⟨u, hu, huout⟩
-    rw [runsTo_deterministic _ _ _ ht hu, huout] at hout
-    rw [← List.singleton_inj.mp hout]
-    exact hy
+  rcases brainfuck_computes Register.partrec_evalPacked with ⟨B, hB⟩
+  refine ⟨B, fun c n => ?_⟩
+  have h := hB (Nat.pair c n)
+  simpa only [Nat.unpair_pair] using h
 
 end LeanBF

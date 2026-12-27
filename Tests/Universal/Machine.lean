@@ -34,12 +34,17 @@ example : (runFor (finishFrag 0) 18 finishStart).map
     (fun s => (s.pc, s.regs 0, s.regs 1, s.regs 4)) = some (4, 5, 0, 0) := by
   decide
 
-/-- One machine halts exactly when a code does, holding its result alone. -/
+/-- Every `Nat.Partrec` function has a machine, which halts exactly where
+    the function is defined and then holds its value alone. -/
+example (f : Nat →. Nat) (hf : Nat.Partrec f) : ∃ (U : Program), ∀ (n : Nat),
+    ((∃ t, RunsTo U (loopState n 0) t) ↔ (f n).Dom) ∧
+    ∀ x ∈ f n, ∃ t, RunsTo U (loopState n 0) t ∧ t.regs = resultRegs x :=
+  machine_computes hf
+
+/-- One machine halts exactly when a code does. -/
 example : ∃ (U : Program), ∀ (c n : Nat),
-    ((∃ t, RunsTo U (loopState (Nat.pair c n) 0) t) ↔
-      (Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n).Dom) ∧
-    ∀ x ∈ Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n,
-      ∃ t, RunsTo U (loopState (Nat.pair c n) 0) t ∧ t.regs = resultRegs x :=
-  universal_machine_value
+    (∃ t, RunsTo U (loopState (Nat.pair c n) 0) t) ↔
+      (Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n).Dom :=
+  universal_machine
 
 end LeanBF.Tests

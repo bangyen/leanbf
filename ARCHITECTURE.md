@@ -372,16 +372,18 @@ The chain runs `Nat.Partrec.Code` → register machine → two counters → Mins
   already encodes it, which makes the search's test free: `jzdec` jumps when
   a register is zero and decrements otherwise, so the instruction that
   detects success is also the one that decodes it.
-- `Theory/Universal/Machine.lean`: `universal_machine`, one program whose
-  halting from `loopState (Nat.pair c n) 0` is equivalent to code `c` halting
-  on `n`. Because every fragment restores what it borrows, the state at the
-  top of the next iteration is literally `loopState` with the bound raised,
-  which is what keeps both directions short. `universal_machine_value` says
-  more: when the code returns `x`, the machine halts with `x` in register
-  zero and every other register clear. `finishFrag` arranges that by clearing
-  the leftover argument and bound before halting, so that the packing layer
-  below turns the final file into `2 ^ x` rather than into a product with
-  `x` as one exponent among several.
+- `Theory/Universal/Machine.lean`: `machine_computes`, a register machine for
+  every partial recursive function `f`. From `loopState n 0` it halts exactly
+  when `f n` is defined, and then holds the value in register zero with every
+  other register clear. The loop searches for a bound at which
+  `evalnAt c`, the bounded evaluator with `f`'s code filled in, succeeds.
+  Because every fragment restores what it borrows, the state at the top of
+  the next iteration is literally `loopState` with the bound raised, which is
+  what keeps both directions short. `finishFrag` clears the leftover argument
+  and bound before halting, so that the packing layer below turns the final
+  file into `2 ^ x` rather than into a product with `x` as one exponent among
+  several. `universal_machine` is the case where `f` runs a code on an
+  argument (`partrec_evalPacked`).
 
 ### Packing down to two counters
 
@@ -452,14 +454,14 @@ The chain runs `Nat.Partrec.Code` → register machine → two counters → Mins
   `loadPower` reads the number from the input stream instead, which gives
   `universal_brainfuck_input` and `brainfuck_input_halting_undecidable`: the
   same two results from a blank tape, with an ordinary number as the only
-  input. Each universality theorem has a `_value` form that carries the
-  code's result as well as its halting: `minsky_runsTo_packed` takes the
-  register machine's final file through to the Minsky counters, giving
-  `universal_minsky_value`, and `universal_brainfuck_value` and
-  `universal_brainfuck_input_value` end with `2 ^ x` in cell `2`. The halting
-  forms are their first halves. Appending `printLog` gives
-  `universal_brainfuck_prints`: one program that writes `[x]` exactly when
-  the code returns `x`.
+  input. Each layer
+  is proved for an arbitrary partial recursive `f`, and its universal program
+  is the instance that runs a code. `minsky_runsTo_packed` takes the register
+  machine's final file through to the Minsky counters, giving
+  `minsky_computes`; `brainfuck_computes_tape` and `brainfuck_computes_input`
+  end with `2 ^ x` in cell `2`; and appending `printLog` gives
+  `brainfuck_computes`, a program that reads `n` and writes `[x]` exactly
+  when `f n` is `x`.
 
 ## Example Programs
 

@@ -33,6 +33,7 @@ same instruction that detects success also decodes it.
 ## Main definitions
 
 * `evalnPacked`: The step-bounded evaluator on one packed, encoded argument.
+* `evalnAt`: The same evaluator with its code already chosen.
 * `searchTail`: The six slots that test a bound and either retry or leave.
 
 ## Theorems
@@ -42,6 +43,9 @@ same instruction that detects success also decodes it.
 * `evalnPacked_eq_zero_iff`: It vanishes exactly when the bound is too small.
 * `evalnPacked_eq_succ_iff`: A nonzero result carries the answer.
 * `evalnPacked_dom_iff`: Some bound succeeds exactly when the code halts.
+* `evalnAt_primrec`: It stays primitive recursive for a fixed code.
+* `evalnAt_eq_succ_iff`: A nonzero result carries the answer.
+* `evalnAt_dom_iff`: Some bound succeeds exactly when the code halts.
 * `searchTail_retry`: A failed bound clears up and raises the bound.
 * `searchTail_stop`: A successful bound decodes the answer and leaves.
 -/
@@ -111,6 +115,26 @@ theorem evalnPacked_dom_iff (c n : Nat) :
     cases h : Code.evaln k (Denumerable.ofNat Code c) n with
     | none => exact absurd ((evalnPacked_eq_zero_iff k c n).mpr h) hk
     | some x => simp only [Option.isSome_some]
+
+/-- The step-bounded evaluator with its code already chosen, taking only the
+    bound and the argument. -/
+def evalnAt (c m : Nat) : Nat :=
+  evalnPacked (Nat.pair m.unpair.1 (Nat.pair c m.unpair.2))
+
+theorem evalnAt_primrec (c : Nat) : Nat.Primrec (evalnAt c) :=
+  evalnPacked_primrec.comp
+    (Nat.Primrec.left.pair ((Nat.Primrec.const c).pair Nat.Primrec.right))
+
+theorem evalnAt_eq_succ_iff (k c n x : Nat) :
+    evalnAt c (Nat.pair k n) = x + 1 ↔
+      Code.evaln k (Denumerable.ofNat Code c) n = Option.some x := by
+  rw [evalnAt, Nat.unpair_pair]
+  exact evalnPacked_eq_succ_iff k c n x
+
+theorem evalnAt_dom_iff (c n : Nat) :
+    (Code.eval (Denumerable.ofNat Code c) n).Dom ↔ ∃ k, evalnAt c (Nat.pair k n) ≠ 0 := by
+  simp only [evalnAt, Nat.unpair_pair]
+  exact evalnPacked_dom_iff c n
 
 /-- The slots after the evaluator's fragment: clear the argument, test the
     result, and either raise the bound and go round again or leave with the

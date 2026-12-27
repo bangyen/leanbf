@@ -39,6 +39,15 @@ example (c n : Nat) :
       ∃ k, evalnPacked (Nat.pair k (Nat.pair c n)) ≠ 0 :=
   evalnPacked_dom_iff c n
 
+/-- Fixing the code leaves a primitive recursive function of the bound and the
+    argument, with the same answers. -/
+example (c : Nat) : Nat.Primrec (evalnAt c) := evalnAt_primrec c
+
+example (k c n x : Nat) :
+    evalnAt c (Nat.pair k n) = x + 1 ↔
+      Nat.Partrec.Code.evaln k (Denumerable.ofNat Nat.Partrec.Code c) n = Option.some x :=
+  evalnAt_eq_succ_iff k c n x
+
 /-- The tail's six slots, at the addresses the layout claims. -/
 example : searchTail 2 3 4 5 7 1 3 = [Instruction.jzdec 4 4 3,
     Instruction.jzdec 5 5 7, Instruction.inc 3 6, Instruction.jzdec 7 1 1,

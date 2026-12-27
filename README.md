@@ -16,7 +16,9 @@ pure Lean definitions — and proves two things about it.
 Brainfuck is **Turing complete**: it simulates a two-counter Minsky machine
 (`turingCompleteness`, closed by `Theory.Simulate`), in both directions — the
 compiled program halts holding the machine's final counters, and a halting
-compiled run implies the machine halts.
+compiled run implies the machine halts. In particular, every partial
+recursive function has a Brainfuck program that reads `n` and writes its
+value (`brainfuck_computes`).
 
 Brainfuck's **halting problem is undecidable**
 (`brainfuck_input_halting_undecidable`): there is a fixed program whose halting
@@ -73,13 +75,14 @@ The headline results, with the supporting machinery documented in
   proved in both directions. A verified loader (`Theory.Loader`) reads `m` and
   computes `2 ^ m` on the tape, so `brainfuck_input_halting_undecidable` holds
   from a blank tape with an ordinary number `m` as the only input.
-- **A universal Brainfuck program that prints its answer**
-  (`universal_brainfuck_prints`): one fixed program that, from a blank tape
-  with `Nat.pair c n` as its only input, halts exactly when code `c` halts on
-  `n` and writes exactly `[x]` when the code returns `x`. The compiled program
-  leaves `2 ^ x` on the tape, a verified suffix (`Theory.Printer`) recovers
-  `x` and writes it, and `Theory.WriteFree` shows that nothing else was
-  written.
+- **Brainfuck computes every partial recursive function**
+  (`brainfuck_computes`): for each such `f` there is a program that, from a
+  blank tape with `n` as its only input, halts exactly when `f n` is defined
+  and outputs exactly `[x]` when `f n` is `x`. The compiled program leaves
+  `2 ^ x` on the tape, a verified suffix (`Theory.Printer`) recovers `x` and
+  writes it, and `Theory.WriteFree` shows that nothing else was written.
+  Running a code on an argument is one such function, which gives a single
+  universal program (`universal_brainfuck_prints`).
 - **Concrete syntax** (`Core.Parser`): a total `parse : String → Program`,
   driven by an explicit fuel argument because a `[` continues on whatever its
   body left behind, which is not a structural subterm. Every example program
@@ -115,7 +118,6 @@ Open work only. What the project has already proved is described under
 
 | Task | Priority | Notes |
 | :--- | :--- | :--- |
-| **One program per function** | Medium | `universal_brainfuck_prints` reads the code and its argument as one packed number. The usual statement of computation fixes the function instead: for every partial recursive `f` there is a Brainfuck program that reads `n`, writes `f n`, and halts exactly when `f n` is defined. The search in `Theory.Universal.Machine` uses little about `evalnPacked` beyond its being primitive recursive, so running it on `evalnPacked` with the code already filled in should give this without a separate pairing step. |
 | **Idioms as composable fragments** | Low | The idiom theorems are stated on a program that is exactly the idiom, so `runsTo_moveLoop` says what `[->+<]` does when it is the whole program, not when it sits inside one. The compiler layer solved this already — `Theory.Transfer` states its loops with `Reaches` and hypotheses pinning the slots a fragment occupies, precisely so fragments compose — and `RunsTo_append` is the tool. Restating the idioms that way would make them usable for proving things about real programs assembled from them, which is the point of having them. Whether it is worth the restatement depends on there being a program that wants them. |
 | **More Brainfuck programs** | Low | `cat` established that `decide` is not the constraint and that the interesting statements are input-quantified. The obvious next ones are the two-cell adder `,>,[-<+>]<.` (measured: 26 steps on `3, 4`, so well within reach) and `echo`. Neither is likely to teach anything new about the semantics, which is why this is Low rather than a natural successor to the `cat` work — it would be more examples of a thing already demonstrated, not a new kind of result. |
 

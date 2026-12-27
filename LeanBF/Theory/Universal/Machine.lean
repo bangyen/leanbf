@@ -11,11 +11,18 @@ import LeanBF.Theory.Universal.Search
 Assembling the search: a single program that runs an arbitrary code on an
 arbitrary input, halting exactly when that code does.
 
-Everything the machine needs is in place. `evalnPacked_regComputable`
-supplies a fragment for the step-bounded evaluator, `searchTail` decides
-whether to raise the bound or stop, and `pairVar_effect` packs the bound
-together with the fixed argument. What remains is to put the three in one
-program and say what the whole thing does.
+Everything the machine needs is in place. `primrec_builds` supplies a
+fragment for the step-bounded evaluator, `searchTail` decides whether to
+raise the bound or stop, and `pairVar_effect` packs the bound together with
+the argument. What remains is to put the three in one program and say what
+the whole thing does.
+
+The program is stated for one `Nat.Partrec` function at a time. The
+evaluator is `evalnAt c`, with the function's code `c` already chosen, and
+the passes of the loop are proved for any evaluator at all. A universal
+machine is then nothing extra: running a code on an argument is itself
+`Nat.Partrec` (`partrec_evalPacked`), so it is one of the functions
+`machine_computes` covers.
 
 The layout is a loop with the head at address zero:
 
@@ -56,7 +63,7 @@ the packed value is `2 ^ x` and nothing else.
 
 * `headFrag`: The pairing fragment that assembles the evaluator's argument.
 * `finishFrag`: Clears the leftovers and moves the answer to register zero.
-* `universal`: The whole program, for a given evaluator fragment.
+* `searchProg`: The whole program, for a given evaluator fragment.
 * `loopState`: The machine at the top of an iteration.
 * `resultRegs`: The register file holding an answer and nothing else.
 
@@ -65,21 +72,20 @@ the packed value is `2 ^ x` and nothing else.
 * `headFrag_length`: The head occupies fifty-one slots.
 * `headFrag_effect`: The head packs the bound with the run's argument.
 * `finishFrag_effect`: The finish halts with the answer in register zero.
-* `universal_embeddedAt_tail`: The tail sits past the head and evaluator.
-* `universal_embeddedAt_finish`: The finish sits past the tail.
+* `searchProg_embeddedAt_tail`: The tail sits past the head and evaluator.
+* `searchProg_embeddedAt_finish`: The finish sits past the tail.
 * `probe_eval`: One pass, up to the tail's test.
 * `probe_retry`: A bound too small returns to the head with it raised.
 * `probe_stop`: A bound that works halts holding the answer alone.
 * `probe_reaches`: Chaining retries below the first bound that works.
-* `universal_runsTo_of_mem`: A code that returns a value makes the machine
+* `searchProg_runsTo_of_mem`: A code that returns a value makes the machine
   halt holding it.
-* `universal_halts_of_dom`: A code that halts makes the machine halt.
+* `searchProg_halts_of_dom`: A code that halts makes the machine halt.
 * `loopState_ne_succ`: Consecutive iterations differ.
-* `universal_dom_of_halts`: The machine halting makes the code halt.
-* `exists_evalFrag`: The evaluator's fragment, placed where U wants it.
-* `universal_halts_iff`: The two directions, packaged.
-* `universal_machine_value`: A single program that halts when a code does,
-  holding its result.
+* `searchProg_dom_of_halts`: The machine halting makes the code halt.
+* `exists_evalFrag`: An evaluator's fragment, placed where the loop wants it.
+* `machine_computes`: A register machine for every `Nat.Partrec` function.
+* `partrec_evalPacked`: Running a code on an argument is `Nat.Partrec`.
 * `universal_machine`: A single program whose halting decides any code's.
 -/
 
@@ -163,7 +169,7 @@ theorem finishFrag_effect (p : Program) (base : Nat) (hemb : EmbeddedAt p base (
 /-- The whole program: the head, an evaluator fragment, the tail, and the
     finish. The evaluator's fragment is a parameter because it only exists inside the
     proof of `evalnPacked_regComputable`, `Builds` being an existential. -/
-def universal (ev : Program) : Program :=
+def searchProg (ev : Program) : Program :=
   headFrag ++ ev ++
     (searchTail 4 1 2 3 5 0 (51 + ev.length) ++ finishFrag (51 + ev.length + 6))
 
@@ -175,18 +181,18 @@ def loopState (m j : Nat) : State :=
 /-- One pass of the loop, up to the tail's test. The head packs the bound
     with the argument, the evaluator's fragment consumes it, and the machine
     stands at the tail with the encoded result in `res`. -/
-theorem probe_eval (ev : Program) (hi : Nat) (hhi : 14 ≤ hi)
+theorem probe_eval (F : Nat → Nat) (ev : Program) (hi : Nat) (hhi : 14 ≤ hi)
     (hev : ∀ (p : Program), EmbeddedAt p 51 ev →
-      Computes p 51 (51 + ev.length) 2 3 6 hi evalnPacked)
+      Computes p 51 (51 + ev.length) 2 3 6 hi F)
     (m j : Nat) :
-    ∃ s', Reaches (universal ev) (loopState m j) s' ∧ s'.pc = 51 + ev.length ∧
-      s'.regs 3 = evalnPacked (Nat.pair j m) ∧ s'.regs 0 = m ∧ s'.regs 1 = j ∧
+    ∃ s', Reaches (searchProg ev) (loopState m j) s' ∧ s'.pc = 51 + ev.length ∧
+      s'.regs 3 = F (Nat.pair j m) ∧ s'.regs 0 = m ∧ s'.regs 1 = j ∧
       s'.regs 4 = 0 ∧ s'.regs 5 = 0 ∧ (∀ r, 6 ≤ r → r < hi → s'.regs r = 0) ∧
       ∀ r, r ≠ 2 → hi ≤ r → s'.regs r = (loopState m j).regs r := by
-  set p : Program := universal ev with hp
+  set p : Program := searchProg ev with hp
   have hself : EmbeddedAt p 0 p := fun j _ => by rw [Nat.zero_add]
   have hsplit : EmbeddedAt p 0 (headFrag ++ ev) := by
-    rw [hp, universal] at hself
+    rw [hp, searchProg] at hself
     exact embeddedAt_append_left p 0 _ _ hself
   have hembH : EmbeddedAt p 0 headFrag := embeddedAt_append_left p 0 _ _ hsplit
   have hembE : EmbeddedAt p 51 ev := by
@@ -230,21 +236,21 @@ theorem probe_eval (ev : Program) (hi : Nat) (hhi : 14 ≤ hi)
     rw [hFr2 r (by omega) (Or.inr hrhi), hFr1 r hr2' (Or.inr (by omega))]
 
 /-- The tail is embedded where the head and the evaluator leave off. -/
-theorem universal_embeddedAt_tail (ev : Program) :
-    EmbeddedAt (universal ev) (51 + ev.length)
+theorem searchProg_embeddedAt_tail (ev : Program) :
+    EmbeddedAt (searchProg ev) (51 + ev.length)
       (searchTail 4 1 2 3 5 0 (51 + ev.length)) := by
-  have hself : EmbeddedAt (universal ev) 0 (universal ev) := fun j _ => by rw [Nat.zero_add]
-  rw [universal] at hself
-  have h := embeddedAt_append_right (universal ev) 0 (headFrag ++ ev) _ hself
+  have hself : EmbeddedAt (searchProg ev) 0 (searchProg ev) := fun j _ => by rw [Nat.zero_add]
+  rw [searchProg] at hself
+  have h := embeddedAt_append_right (searchProg ev) 0 (headFrag ++ ev) _ hself
   rw [Nat.zero_add, List.length_append, headFrag_length] at h
   exact embeddedAt_append_left _ _ _ _ h
 
 /-- The finish is embedded where the tail leaves off. -/
-theorem universal_embeddedAt_finish (ev : Program) :
-    EmbeddedAt (universal ev) (51 + ev.length + 6) (finishFrag (51 + ev.length + 6)) := by
-  have hself : EmbeddedAt (universal ev) 0 (universal ev) := fun j _ => by rw [Nat.zero_add]
-  rw [universal] at hself
-  have h := embeddedAt_append_right (universal ev) 0 (headFrag ++ ev) _ hself
+theorem searchProg_embeddedAt_finish (ev : Program) :
+    EmbeddedAt (searchProg ev) (51 + ev.length + 6) (finishFrag (51 + ev.length + 6)) := by
+  have hself : EmbeddedAt (searchProg ev) 0 (searchProg ev) := fun j _ => by rw [Nat.zero_add]
+  rw [searchProg] at hself
+  have h := embeddedAt_append_right (searchProg ev) 0 (headFrag ++ ev) _ hself
   rw [Nat.zero_add, List.length_append, headFrag_length] at h
   exact embeddedAt_append_right _ _ _ _ h
 
@@ -253,16 +259,16 @@ theorem universal_embeddedAt_finish (ev : Program) :
     again, not merely something resembling it — each fragment restores what
     it borrowed, so the loop's invariant is an equality rather than a
     conjunction of clauses. -/
-theorem probe_retry (ev : Program) (hi : Nat) (hhi : 14 ≤ hi)
+theorem probe_retry (F : Nat → Nat) (ev : Program) (hi : Nat) (hhi : 14 ≤ hi)
     (hev : ∀ (p : Program), EmbeddedAt p 51 ev →
-      Computes p 51 (51 + ev.length) 2 3 6 hi evalnPacked)
-    (m j : Nat) (hzero : evalnPacked (Nat.pair j m) = 0) :
-    Reaches (universal ev) (loopState m j) (loopState m (j + 1)) := by
-  rcases probe_eval ev hi hhi hev m j with
+      Computes p 51 (51 + ev.length) 2 3 6 hi F)
+    (m j : Nat) (hzero : F (Nat.pair j m) = 0) :
+    Reaches (searchProg ev) (loopState m j) (loopState m (j + 1)) := by
+  rcases probe_eval F ev hi hhi hev m j with
     ⟨s1, hr1, hpc1, hres, hm, hk, hout, hblk, hz, hFrHi⟩
-  rcases searchTail_retry (universal ev) 4 1 2 3 5 0 (51 + ev.length)
+  rcases searchTail_retry (searchProg ev) 4 1 2 3 5 0 (51 + ev.length)
     (by omega) (by omega) (by omega) (by omega)
-    (universal_embeddedAt_tail ev) s1 hpc1 (by rw [hres, hzero]) hblk with
+    (searchProg_embeddedAt_tail ev) s1 hpc1 (by rw [hres, hzero]) hblk with
     ⟨s2, hr2, hpc2, harg2, hk2, hFr2⟩
   -- The next state is the same one, with the bound raised.
   have hs2 : s2 = loopState m (j + 1) := by
@@ -295,16 +301,16 @@ theorem probe_retry (ev : Program) (hi : Nat) (hhi : 14 ≤ hi)
 /-- A bound that works: the test's decrement decodes the answer, the drain
     moves it to the output, and the finish leaves it alone in register
     zero. -/
-theorem probe_stop (ev : Program) (hi : Nat) (hhi : 14 ≤ hi)
+theorem probe_stop (F : Nat → Nat) (ev : Program) (hi : Nat) (hhi : 14 ≤ hi)
     (hev : ∀ (p : Program), EmbeddedAt p 51 ev →
-      Computes p 51 (51 + ev.length) 2 3 6 hi evalnPacked)
-    (m j x : Nat) (hsucc : evalnPacked (Nat.pair j m) = x + 1) :
-    ∃ t, RunsTo (universal ev) (loopState m j) t ∧ t.regs = resultRegs x := by
-  rcases probe_eval ev hi hhi hev m j with
+      Computes p 51 (51 + ev.length) 2 3 6 hi F)
+    (m j x : Nat) (hsucc : F (Nat.pair j m) = x + 1) :
+    ∃ t, RunsTo (searchProg ev) (loopState m j) t ∧ t.regs = resultRegs x := by
+  rcases probe_eval F ev hi hhi hev m j with
     ⟨s1, hr1, hpc1, hres, _, _, hout, hblk, hz, hFrHi⟩
-  rcases searchTail_stop (universal ev) 4 1 2 3 5 0 (51 + ev.length)
+  rcases searchTail_stop (searchProg ev) 4 1 2 3 5 0 (51 + ev.length)
     (by omega) (by omega) (by omega)
-    (universal_embeddedAt_tail ev) s1 x hpc1 (by rw [hres, hsucc]) hout with
+    (searchProg_embeddedAt_tail ev) s1 x hpc1 (by rw [hres, hsucc]) hout with
     ⟨s2, hr2, hpc2, hval, harg2, hres2, hFr2⟩
   -- Only the argument, the bound and the answer are still non-zero.
   have hclear : ∀ r, r ≠ 0 → r ≠ 1 → r ≠ 4 → s2.regs r = 0 := by
@@ -321,62 +327,62 @@ theorem probe_stop (ev : Program) (hi : Nat) (hhi : 14 ≤ hi)
           · rw [hFrHi r hr2' (by omega)]
             simp only [loopState]
             rw [if_neg hr0, if_neg hr1]
-  rcases finishFrag_effect (universal ev) _ (universal_embeddedAt_finish ev) s2 hpc2 hclear with
+  rcases finishFrag_effect (searchProg ev) _ (searchProg_embeddedAt_finish ev) s2 hpc2 hclear with
     ⟨t, hrun, hregs⟩
   exact ⟨t, runsTo_of_reaches_runsTo _ _ _ _ (reaches_trans hr1 hr2) hrun, by rw [hregs, hval]⟩
 
 /-- Chaining retries: if every bound below `j` fails, the machine walks from
     the first iteration to the `j`-th. -/
-theorem probe_reaches (ev : Program) (hi : Nat) (hhi : 14 ≤ hi)
+theorem probe_reaches (F : Nat → Nat) (ev : Program) (hi : Nat) (hhi : 14 ≤ hi)
     (hev : ∀ (p : Program), EmbeddedAt p 51 ev →
-      Computes p 51 (51 + ev.length) 2 3 6 hi evalnPacked)
-    (m j : Nat) (hfail : ∀ i, i < j → evalnPacked (Nat.pair i m) = 0) :
-    Reaches (universal ev) (loopState m 0) (loopState m j) := by
+      Computes p 51 (51 + ev.length) 2 3 6 hi F)
+    (m j : Nat) (hfail : ∀ i, i < j → F (Nat.pair i m) = 0) :
+    Reaches (searchProg ev) (loopState m 0) (loopState m j) := by
   induction j with
   | zero => exact Reaches.refl _
   | succ i ih =>
       exact reaches_trans (ih fun t ht => hfail t (by omega))
-        (probe_retry ev hi hhi hev m i (hfail i (by omega)))
+        (probe_retry F ev hi hhi hev m i (hfail i (by omega)))
 
 /-- The forward direction: a code that returns `x` makes the machine halt
     holding `x`. The bound is the least one the evaluator succeeds at, which
     exists because the code halts; below it every pass retries, and at it the
     tail stops. What the evaluator found there is the code's result, a code
     having only one. -/
-theorem universal_runsTo_of_mem (ev : Program) (hi : Nat) (hhi : 14 ≤ hi)
+theorem searchProg_runsTo_of_mem (c : Nat) (ev : Program) (hi : Nat) (hhi : 14 ≤ hi)
     (hev : ∀ (p : Program), EmbeddedAt p 51 ev →
-      Computes p 51 (51 + ev.length) 2 3 6 hi evalnPacked)
-    (c n x : Nat) (hx : x ∈ Code.eval (Denumerable.ofNat Code c) n) :
-    ∃ t, RunsTo (universal ev) (loopState (Nat.pair c n) 0) t ∧ t.regs = resultRegs x := by
-  have hex : ∃ k, evalnPacked (Nat.pair k (Nat.pair c n)) ≠ 0 :=
-    (evalnPacked_dom_iff c n).mp (Part.dom_iff_mem.mpr ⟨x, hx⟩)
+      Computes p 51 (51 + ev.length) 2 3 6 hi (evalnAt c))
+    (n x : Nat) (hx : x ∈ Code.eval (Denumerable.ofNat Code c) n) :
+    ∃ t, RunsTo (searchProg ev) (loopState n 0) t ∧ t.regs = resultRegs x := by
+  have hex : ∃ k, evalnAt c (Nat.pair k n) ≠ 0 :=
+    (evalnAt_dom_iff c n).mp (Part.dom_iff_mem.mpr ⟨x, hx⟩)
   set j : Nat := Nat.find hex with hj
   -- Every smaller bound fails, by minimality.
-  have hfail : ∀ i, i < j → evalnPacked (Nat.pair i (Nat.pair c n)) = 0 := by
+  have hfail : ∀ i, i < j → evalnAt c (Nat.pair i n) = 0 := by
     intro i hi'
     by_contra hc
     have hle : Nat.find hex ≤ i := Nat.find_le hc
     rw [← hj] at hle
     omega
   -- The chosen bound succeeds, so the result is one above the answer.
-  obtain ⟨y, hy⟩ : ∃ y, evalnPacked (Nat.pair j (Nat.pair c n)) = y + 1 := by
-    rcases Nat.eq_zero_or_pos (evalnPacked (Nat.pair j (Nat.pair c n))) with h | h
+  obtain ⟨y, hy⟩ : ∃ y, evalnAt c (Nat.pair j n) = y + 1 := by
+    rcases Nat.eq_zero_or_pos (evalnAt c (Nat.pair j n)) with h | h
     · exact absurd h (Nat.find_spec hex)
     · exact ⟨_, (Nat.succ_pred_eq_of_pos h).symm⟩
   have hyx : y = x :=
-    Part.mem_unique (Code.evaln_sound ((evalnPacked_eq_succ_iff j c n y).mp hy)) hx
-  rcases probe_stop ev hi hhi hev (Nat.pair c n) j y hy with ⟨t, hrun, hregs⟩
+    Part.mem_unique (Code.evaln_sound ((evalnAt_eq_succ_iff j c n y).mp hy)) hx
+  rcases probe_stop (evalnAt c) ev hi hhi hev n j y hy with ⟨t, hrun, hregs⟩
   exact ⟨t, runsTo_of_reaches_runsTo _ _ _ _
-    (probe_reaches ev hi hhi hev (Nat.pair c n) j hfail) hrun, by rw [hregs, hyx]⟩
+    (probe_reaches (evalnAt c) ev hi hhi hev n j hfail) hrun, by rw [hregs, hyx]⟩
 
 /-- A code that halts on its input makes the machine halt. -/
-theorem universal_halts_of_dom (ev : Program) (hi : Nat) (hhi : 14 ≤ hi)
+theorem searchProg_halts_of_dom (c : Nat) (ev : Program) (hi : Nat) (hhi : 14 ≤ hi)
     (hev : ∀ (p : Program), EmbeddedAt p 51 ev →
-      Computes p 51 (51 + ev.length) 2 3 6 hi evalnPacked)
-    (c n : Nat) (hdom : (Code.eval (Denumerable.ofNat Code c) n).Dom) :
-    ∃ t, RunsTo (universal ev) (loopState (Nat.pair c n) 0) t := by
+      Computes p 51 (51 + ev.length) 2 3 6 hi (evalnAt c))
+    (n : Nat) (hdom : (Code.eval (Denumerable.ofNat Code c) n).Dom) :
+    ∃ t, RunsTo (searchProg ev) (loopState n 0) t := by
   rcases Part.dom_iff_mem.mp hdom with ⟨x, hx⟩
-  rcases universal_runsTo_of_mem ev hi hhi hev c n x hx with ⟨t, hrun, _⟩
+  rcases searchProg_runsTo_of_mem c ev hi hhi hev n x hx with ⟨t, hrun, _⟩
   exact ⟨t, hrun⟩
 
 /-- Consecutive iterations differ, the bound having gone up. This is what
@@ -396,64 +402,69 @@ theorem loopState_ne_succ (m j : Nat) : loopState m j ≠ loopState m (j + 1) :=
     infinite path is the machine's whole future: there is no other branch it
     could have taken to a halt, and `no_runsTo_of_diverges` turns the path
     into the contradiction directly. -/
-theorem universal_dom_of_halts (ev : Program) (hi : Nat) (hhi : 14 ≤ hi)
+theorem searchProg_dom_of_halts (c : Nat) (ev : Program) (hi : Nat) (hhi : 14 ≤ hi)
     (hev : ∀ (p : Program), EmbeddedAt p 51 ev →
-      Computes p 51 (51 + ev.length) 2 3 6 hi evalnPacked)
-    (c n : Nat) (hrun : ∃ u, RunsTo (universal ev) (loopState (Nat.pair c n) 0) u) :
+      Computes p 51 (51 + ev.length) 2 3 6 hi (evalnAt c))
+    (n : Nat) (hrun : ∃ u, RunsTo (searchProg ev) (loopState n 0) u) :
     (Code.eval (Denumerable.ofNat Code c) n).Dom := by
   rcases hrun with ⟨u, hu⟩
   by_contra hnd
   -- No bound succeeds, so every pass retries.
-  have hfail : ∀ j, evalnPacked (Nat.pair j (Nat.pair c n)) = 0 := by
+  have hfail : ∀ j, evalnAt c (Nat.pair j n) = 0 := by
     intro j
     by_contra hc
-    exact hnd ((evalnPacked_dom_iff c n).mpr ⟨j, hc⟩)
-  exact no_runsTo_of_diverges (universal ev) (loopState (Nat.pair c n))
-    (fun j => probe_retry ev hi hhi hev _ j (hfail j))
+    exact hnd ((evalnAt_dom_iff c n).mpr ⟨j, hc⟩)
+  exact no_runsTo_of_diverges (searchProg ev) (loopState n)
+    (fun j => probe_retry (evalnAt c) ev hi hhi hev _ j (hfail j))
     (fun j => loopState_ne_succ _ j) u hu
 
-/-- The evaluator's fragment, placed where the machine wants it: at address
-    fifty-one, reading `arg` into `res`, over a scratch region starting at
-    six and wide enough for the head's working block.
+/-- The bounded evaluator's fragment for a fixed code, placed where the
+    machine wants it: at address fifty-one, reading `arg` into `res`, over a
+    scratch region starting at six and wide enough for the head's working
+    block.
 
-    `evalnPacked_regComputable` cannot be used directly — `RegComputable`
-    existentially binds its own base and registers, and there is no reason
-    they would be these. `primrec_builds` is the right entry point, being
-    parametric in exactly those choices, and `computes_mono_hi` then widens
-    the region to cover the head's block. -/
-theorem exists_evalFrag : ∃ (ev : Program) (hi : Nat), 14 ≤ hi ∧
-    ∀ (p : Program), EmbeddedAt p 51 ev →
-      Computes p 51 (51 + ev.length) 2 3 6 hi evalnPacked := by
-  rcases primrec_builds evalnPacked_primrec 2 3 6 (by omega) (by omega) (by omega) 51 with
+    `RegComputable` cannot be used here, since it existentially binds its own
+    base and registers, and there is no reason they would be these.
+    `primrec_builds` is the right entry point, being parametric in exactly
+    those choices, and `computes_mono_hi` then widens the region to cover the
+    head's block. -/
+theorem exists_evalFrag (F : Nat → Nat) (hF : Nat.Primrec F) :
+    ∃ (ev : Program) (hi : Nat), 14 ≤ hi ∧
+      ∀ (p : Program), EmbeddedAt p 51 ev → Computes p 51 (51 + ev.length) 2 3 6 hi F := by
+  rcases primrec_builds hF 2 3 6 (by omega) (by omega) (by omega) 51 with
     ⟨hi, frag, hlo, hc⟩
   refine ⟨frag, max hi 14, by omega, fun p hemb => ?_⟩
-  exact computes_mono_hi p 51 _ 2 3 6 hi (max hi 14) evalnPacked
+  exact computes_mono_hi p 51 _ 2 3 6 hi (max hi 14) F
     (by omega) (by omega) (hc p hemb)
 
-/-- The halting equivalence for one assembled machine: it halts from the
-    initial state exactly when the code halts on the input. -/
-theorem universal_halts_iff (ev : Program) (hi : Nat) (hhi : 14 ≤ hi)
-    (hev : ∀ (p : Program), EmbeddedAt p 51 ev →
-      Computes p 51 (51 + ev.length) 2 3 6 hi evalnPacked)
-    (c n : Nat) :
-    (∃ t, RunsTo (universal ev) (loopState (Nat.pair c n) 0) t) ↔
-      (Code.eval (Denumerable.ofNat Code c) n).Dom :=
-  ⟨universal_dom_of_halts ev hi hhi hev c n,
-   universal_halts_of_dom ev hi hhi hev c n⟩
+/-- A register machine for every `Nat.Partrec` function: started on `n` it
+    halts exactly when `f n` is defined, and then holds the value in register
+    zero with every other register clear. -/
+theorem machine_computes {f : Nat →. Nat} (hf : Nat.Partrec f) :
+    ∃ (U : Program), ∀ (n : Nat),
+      ((∃ t, RunsTo U (loopState n 0) t) ↔ (f n).Dom) ∧
+      ∀ x ∈ f n, ∃ t, RunsTo U (loopState n 0) t ∧ t.regs = resultRegs x := by
+  rcases Code.exists_code.mp hf with ⟨code, rfl⟩
+  rcases exists_evalFrag _ (evalnAt_primrec (Encodable.encode code)) with ⟨ev, hi, hhi, hev⟩
+  refine ⟨searchProg ev, fun n => ?_⟩
+  have hdom := searchProg_dom_of_halts (Encodable.encode code) ev hi hhi hev n
+  have hhalts := searchProg_halts_of_dom (Encodable.encode code) ev hi hhi hev n
+  have hmem := searchProg_runsTo_of_mem (Encodable.encode code) ev hi hhi hev n
+  rw [Denumerable.ofNat_encode] at hdom hhalts hmem
+  exact ⟨⟨hdom, hhalts⟩, hmem⟩
 
-/-- A single register machine that runs every code: it halts exactly when the
-    code does, and then holds the code's result in register zero with every
-    other register clear. -/
-theorem universal_machine_value : ∃ (U : Program), ∀ (c n : Nat),
-    ((∃ t, RunsTo U (loopState (Nat.pair c n) 0) t) ↔
-      (Code.eval (Denumerable.ofNat Code c) n).Dom) ∧
-    ∀ x ∈ Code.eval (Denumerable.ofNat Code c) n,
-      ∃ t, RunsTo U (loopState (Nat.pair c n) 0) t ∧ t.regs = resultRegs x := by
-  rcases exists_evalFrag with ⟨ev, hi, hhi, hev⟩
-  exact ⟨universal ev, fun c n => ⟨universal_halts_iff ev hi hhi hev c n,
-    universal_runsTo_of_mem ev hi hhi hev c n⟩⟩
+/-- Running a code on an argument, both packed into one number, is itself
+    `Nat.Partrec`. This is what makes a universal machine a special case
+    of `machine_computes`. -/
+theorem partrec_evalPacked : Nat.Partrec (fun m =>
+    Code.eval (Denumerable.ofNat Code m.unpair.1) m.unpair.2) := by
+  rw [← Partrec.nat_iff]
+  exact Code.eval_part.comp
+    ((Computable.ofNat Code).comp (Computable.fst.comp Computable.unpair))
+    (Computable.snd.comp Computable.unpair)
 
-/-- A single register machine whose halting decides every code's halting.
+/-- A single register machine whose halting decides every code's halting: the
+    machine for `partrec_evalPacked`.
 
     The program is fixed once and for all; only the initial state varies,
     and it varies in one register, holding the code number paired with the
@@ -463,8 +474,10 @@ theorem universal_machine_value : ∃ (U : Program), ∀ (c n : Nat),
 theorem universal_machine : ∃ (U : Program), ∀ (c n : Nat),
     (∃ t, RunsTo U (loopState (Nat.pair c n) 0) t) ↔
       (Code.eval (Denumerable.ofNat Code c) n).Dom := by
-  rcases universal_machine_value with ⟨U, hU⟩
-  exact ⟨U, fun c n => (hU c n).1⟩
+  rcases machine_computes partrec_evalPacked with ⟨U, hU⟩
+  refine ⟨U, fun c n => ?_⟩
+  have h := (hU (Nat.pair c n)).1
+  simpa only [Nat.unpair_pair] using h
 
 end Register
 

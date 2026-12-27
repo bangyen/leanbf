@@ -472,6 +472,12 @@ The chain runs `Nat.Partrec.Code` → register machine → two counters → Mins
   written differently, so the two step relations are the same relation on
   different state types and one step matches one step.
 
+The packed programs are proof devices and are never run. A conditional on
+register `r` compiles to a block quadratic in `r`'s prime, fifty-four slots
+for the third register, and the register file is a product of prime powers,
+so a few small values already need a counter beyond any feasible simulation.
+`compile` is also noncomputable, `regPrime` being defined through `Nat.nth`.
+
 ### The capstone
 
 - `Theory/Loader.lean`: `loadPower`, the Brainfuck prefix

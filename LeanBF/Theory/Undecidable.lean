@@ -3,7 +3,7 @@ Copyright (c) 2026 Bangyen Pham. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Bangyen Pham
 -/
-import LeanBF.Core.Parser
+import LeanBF.Theory.Loader
 import LeanBF.Theory.Packing
 import LeanBF.Theory.Simulate
 import LeanBF.Theory.Universal
@@ -30,13 +30,10 @@ says no computable predicate decides whether a code halts; a decision
 procedure for this machine's halting would give one, since the map from `c`
 and `n` to the starting counter is an ordinary computable function.
 
-The compiled program expects its counter already on the tape. Prefixing
-`loadCounter`, the six commands `+>>,<<`, reads it from the input instead, so
-the same results hold from a blank tape with only the input varying.
-
-## Main definitions
-
-* `loadCounter`: The loader `+>>,<<`, reading the first counter from input.
+The compiled program expects its counter already on the tape, as a power of
+two. Prefixing `loadPower` (`Theory.Loader`) reads the exponent from the input
+and computes the power, so the same results hold from a blank tape with an
+ordinary number as the only input.
 
 ## Theorems
 
@@ -45,10 +42,6 @@ the same results hold from a blank tape with only the input varying.
   code's.
 * `halting_problem_nat`: The halting problem, over code numbers.
 * `brainfuck_halting_undecidable`: Brainfuck halting is undecidable.
-* `parse_loadCounter`: `loadCounter` is what `+>>,<<` parses to.
-* `stepsToHalt_loadCounter`: The loader takes six steps to reach the
-  simulating state.
-* `halts_loadCounter_iff`: Loading the counter from input preserves halting.
 * `universal_brainfuck_input`: The universal program, from a blank tape.
 * `brainfuck_input_halting_undecidable`: Halting is undecidable from a blank
   tape, with only the input varying.
@@ -155,66 +148,24 @@ theorem brainfuck_halting_undecidable :
   congr 1
   exact propext (hB c 0)
 
-/-- The loader `+>>,<<`: from a blank tape, set the running flag and read the
-    first counter from the input, returning to cell `0`. -/
-def loadCounter : Program :=
-  [.inc_val, .inc_ptr, .inc_ptr, .read, .dec_ptr, .dec_ptr]
-
-/-- `loadCounter` is what the source `+>>,<<` parses to. -/
-theorem parse_loadCounter : parse "+>>,<<" = loadCounter := by
-  rfl
-
-/-- Running `loadCounter` on a blank tape with input `k` takes six steps and
-    leaves exactly the simulating state with first counter `k`. -/
-theorem stepsToHalt_loadCounter (B : Program) (k n : Nat) :
-    stepsToHalt (n + 6) (loadCounter ++ B) { State.mkEmpty with input := [k] } =
-      stepsToHalt n B (simState { pc := 0, c1 := k, c2 := 0 }) + 6 := by
-  have hstate : (⟨0, fun i => if i = 2 then k else if i = 0 then 1 else 0, [], []⟩ : State) =
-      simState { pc := 0, c1 := k, c2 := 0 } := by
-    refine State.ext rfl (funext fun i => ?_) rfl rfl
-    simp only [simState]
-    split_ifs <;> first | rfl | omega
-  rw [← hstate]
-  rfl
-
-/-- A program started by `loadCounter` on a blank tape halts exactly when it
-    halts from the simulating state holding that input. -/
-theorem halts_loadCounter_iff (B : Program) (k : Nat) :
-    halts (loadCounter ++ B) { State.mkEmpty with input := [k] } ↔
-      halts B (simState { pc := 0, c1 := k, c2 := 0 }) := by
-  constructor
-  · rintro ⟨n, hn⟩
-    -- The loader alone takes six steps, so no smaller bound can hold.
-    match n, hn with
-    | 0, hn | 1, hn | 2, hn | 3, hn | 4, hn | 5, hn => exact absurd hn (Nat.lt_irrefl _)
-    | m + 6, hn =>
-      unfold haltsWithin at hn
-      rw [stepsToHalt_loadCounter] at hn
-      exact ⟨m, Nat.lt_of_add_lt_add_right hn⟩
-  · rintro ⟨n, hn⟩
-    refine ⟨n + 6, ?_⟩
-    unfold haltsWithin
-    rw [stepsToHalt_loadCounter]
-    exact Nat.add_lt_add_right hn 6
-
 /-- `universal_brainfuck` from a blank tape: the code and its argument arrive
     as one number on the input stream. -/
 theorem universal_brainfuck_input : ∃ (B : Program), ∀ (c n : Nat),
-    halts B { State.mkEmpty with input := [2 ^ Nat.pair c n] } ↔
+    halts B { State.mkEmpty with input := [Nat.pair c n] } ↔
       (Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n).Dom := by
   rcases universal_brainfuck with ⟨B, hB⟩
-  exact ⟨loadCounter ++ B, fun c n => (halts_loadCounter_iff B _).trans (hB c n)⟩
+  exact ⟨loadPower ++ B, fun c n => (halts_loadPower_iff B _).trans (hB c n)⟩
 
 /-- Brainfuck halting is undecidable from a blank tape: there is one program
     for which no computable predicate decides, of a number `m`, whether it
-    halts when given `2 ^ m` as its only input.
+    halts when given `m` as its only input.
 
     `brainfuck_halting_undecidable` varies the starting tape. Here the tape is
     always blank and only the input stream varies. -/
 theorem brainfuck_input_halting_undecidable :
     ∃ B : Program, ¬ ComputablePred (fun m : Nat =>
-      halts B { State.mkEmpty with input := [2 ^ m] }) := by
+      halts B { State.mkEmpty with input := [m] }) := by
   rcases brainfuck_halting_undecidable with ⟨B, hB⟩
-  exact ⟨loadCounter ++ B, fun h => hB (h.of_eq fun m => halts_loadCounter_iff B (2 ^ m))⟩
+  exact ⟨loadPower ++ B, fun h => hB (h.of_eq fun m => halts_loadPower_iff B m)⟩
 
 end LeanBF

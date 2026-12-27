@@ -14,6 +14,7 @@ import LeanBF.Theory.Godel
 import LeanBF.Theory.Idioms
 import LeanBF.Theory.IfZeroElse
 import LeanBF.Theory.Invariance
+import LeanBF.Theory.Loader
 import LeanBF.Theory.Loop
 import LeanBF.Theory.Packing
 import LeanBF.Theory.Semantics

@@ -16,6 +16,7 @@ import Tests.Godel
 import Tests.Idioms
 import Tests.IfZeroElse
 import Tests.Invariance
+import Tests.Loader
 import Tests.Loop
 import Tests.Minsky
 import Tests.Packing

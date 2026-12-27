@@ -417,6 +417,13 @@ The chain runs `Nat.Partrec.Code` → register machine → two counters → Mins
 
 ### The capstone
 
+- `Theory/Loader.lean`: `loadPower`, the Brainfuck prefix
+  `+>>+>>,[-<<[->++<]>[-<+>]>]<<<<`. From a blank tape it reads `m` and
+  computes `2 ^ m`, and `runsTo_loadPower` says it halts in exactly the state
+  a compiled Minsky program starts from. Every state between its loops is a
+  `loaderState`, so each loop is one lemma and `RunsTo_append` chains them.
+  `halts_append_iff` then drops any halting prefix from a halting question,
+  and `halts_loadPower_iff` is its instance for the loader.
 - `Theory/Undecidable.lean`: `universal_minsky` first — one two-counter
   Minsky program whose halting on `(2 ^ Nat.pair c n, 0)` is equivalent to
   code `c` halting on input `n`, which is the two-counter universality result
@@ -428,10 +435,10 @@ The chain runs `Nat.Partrec.Code` → register machine → two counters → Mins
   halts on a given starting tape. The program does not depend on the code or
   the input, and the starting tape is a computable function of both, so a
   decider would contradict `ComputablePred.halting_problem`. Prefixing
-  `loadCounter` (`+>>,<<`) reads the counter from the input stream instead;
-  `halts_loadCounter_iff` shows this preserves halting, which gives
-  `universal_brainfuck_input` and `brainfuck_input_halting_undecidable`, the
-  same two results from a blank tape with only the input varying.
+  `loadPower` reads the number from the input stream instead, which gives
+  `universal_brainfuck_input` and `brainfuck_input_halting_undecidable`: the
+  same two results from a blank tape, with an ordinary number as the only
+  input.
 
 ## Example Programs
 
@@ -497,8 +504,8 @@ being about the compiler rather than about that construction.
 - `LeanBF/Theory`: Theorems. The completeness half — tape algebra, semantics,
   determinism, loop machinery, invariance, the dispatch simulation — the
   undecidability half, in `Trace`, `Embed`, `Transfer`, `Arith`, `Godel`,
-  `Universal`, `Packing` and `Undecidable`, and `Idioms`, which states the
-  hand-written Brainfuck loops directly.
+  `Universal`, `Packing`, `Loader` and `Undecidable`, and `Idioms`, which
+  states the hand-written Brainfuck loops directly.
 - `LeanBF/Examples`: Example programs, split into `Brainfuck` (programs
   written in Brainfuck) and `Minsky` (two-counter machines that exercise the
   compiler). Both keep the `LeanBF.Examples` namespace.

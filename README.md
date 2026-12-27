@@ -70,9 +70,9 @@ The headline results, with the supporting machinery documented in
   forbids. The chain runs `Nat.Partrec.Code` → register machine
   (`Theory.Universal`) → two counters (`Theory.Packing`, via a Gödel encoding
   of the register file as prime exponents) → Minsky → Brainfuck, each link
-  proved in both directions. Prefixing the loader `+>>,<<` moves that number
-  from the tape to the input stream, so `brainfuck_input_halting_undecidable`
-  holds from a blank tape with only the input varying.
+  proved in both directions. A verified loader (`Theory.Loader`) reads `m` and
+  computes `2 ^ m` on the tape, so `brainfuck_input_halting_undecidable` holds
+  from a blank tape with an ordinary number `m` as the only input.
 - **Concrete syntax** (`Core.Parser`): a total `parse : String → Program`,
   driven by an explicit fuel argument because a `[` continues on whatever its
   body left behind, which is not a structural subterm. Every example program

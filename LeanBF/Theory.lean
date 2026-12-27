@@ -6,6 +6,7 @@ Authors: Bangyen Pham
 import LeanBF.Theory.Arith
 import LeanBF.Theory.BodyLoop
 import LeanBF.Theory.Completeness
+import LeanBF.Theory.Computability
 import LeanBF.Theory.Determinism
 import LeanBF.Theory.Displacement
 import LeanBF.Theory.Embed

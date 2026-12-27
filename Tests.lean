@@ -7,6 +7,7 @@ import Tests.Arith
 import Tests.BodyLoop
 import Tests.Compiler
 import Tests.Completeness
+import Tests.Computability
 import Tests.Converse
 import Tests.Determinism
 import Tests.Displacement

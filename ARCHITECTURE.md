@@ -160,6 +160,14 @@ project convention that `Core` files contain only definitions.
 - `Theory/Interpreter.lean`: `finStep_primrec` and `runWithin_primrec`, a step
   and a bounded run as primitive recursive functions. The program is an
   argument, so a single function interprets every program.
+- `Theory/Computability.lean`: Brainfuck computes exactly the partial
+  recursive functions. `evalProg` tries each step bound in turn, and
+  determinism makes the output it finds the only one, so it is partial
+  recursive in the program and the input together. Fixing the program gives
+  the converse of `brainfuck_computes`, hence `partrec_iff_computesFun`;
+  leaving it free gives halting over all programs as recursively enumerable
+  and, by specializing to the program of
+  `brainfuck_input_halting_undecidable`, not decidable.
 - `Theory/Displacement.lean`: syntactic pointer bounds. `disp` returns a
   program's `(net, lo, hi)` pointer offsets, or `none` for a loop whose body
   has non-zero net displacement, since such a loop moves further on every

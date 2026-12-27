@@ -7,4 +7,4 @@ on:
 
 jobs:
   build:
-    uses: bangyen/lean-guards/.github/workflows/lean-ci.yml@v1
+    uses: bangyen/lean-guards/.github/workflows/lean-ci.yml@v2

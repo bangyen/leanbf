@@ -194,6 +194,7 @@ Then run the verification:
 lake test           # Builds the test suite
 lake lint           # Runs the linter
 ./scripts/check_all.sh  # Runs the repository guard checks
+./scripts/check_axioms.sh  # After a build: only standard axioms are used
 ```
 
 ## Contributing

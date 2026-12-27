@@ -5,7 +5,7 @@
 [![CI](https://github.com/bangyen/leanbf/actions/workflows/lean_action_ci.yml/badge.svg)](https://github.com/bangyen/leanbf/actions/workflows/lean_action_ci.yml)
 [![Lean 4 Version](https://img.shields.io/badge/Lean-4.28.0-blue.svg)](https://leanprover.github.io/)
 [![Mathlib4](https://img.shields.io/badge/Mathlib-4-brightgreen.svg)](https://github.com/leanprover-community/mathlib4)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-yellow.svg)](LICENSE)
 
 LeanBF formalizes the [Brainfuck](https://en.wikipedia.org/wiki/Brainfuck)
 esolang in the [Lean 4](https://leanprover.github.io/) interactive theorem
@@ -19,8 +19,8 @@ compiled program halts holding the machine's final counters, and a halting
 compiled run implies the machine halts.
 
 Brainfuck's **halting problem is undecidable**
-(`brainfuck_halting_undecidable`): there is a fixed program whose halting on
-a given input no computable predicate decides. The chain runs
+(`brainfuck_input_halting_undecidable`): there is a fixed program whose halting
+on a given input, from a blank tape, no computable predicate decides. The chain runs
 `Nat.Partrec.Code` → register machine → two counters → Minsky → Brainfuck,
 each link proved both ways, with the register file packed into two counters
 by a Gödel encoding.
@@ -70,7 +70,9 @@ The headline results, with the supporting machinery documented in
   forbids. The chain runs `Nat.Partrec.Code` → register machine
   (`Theory.Universal`) → two counters (`Theory.Packing`, via a Gödel encoding
   of the register file as prime exponents) → Minsky → Brainfuck, each link
-  proved in both directions.
+  proved in both directions. Prefixing the loader `+>>,<<` moves that number
+  from the tape to the input stream, so `brainfuck_input_halting_undecidable`
+  holds from a blank tape with only the input varying.
 - **Concrete syntax** (`Core.Parser`): a total `parse : String → Program`,
   driven by an explicit fuel argument because a `[` continues on whatever its
   body left behind, which is not a structural subterm. Every example program
@@ -83,6 +85,8 @@ The headline results, with the supporting machinery documented in
   they do not terminate on every tape, so `runsTo_scanLoop` takes the
   distance to a zero as a parameter together with the hypothesis that no cell
   before it is zero — without that minimality the statement is false.
+  `scanLoop_never_halts` and `scanLeftLoop_never_halts` cover the other case:
+  with no zero in the scan's direction, the loop never halts.
 - **Verified example programs** (`LeanBF.Examples`, split into `Brainfuck`
   and `Minsky` by what each is written in): `cat` (`,[.,]`) is proved for
   *every* input rather than on fixed cases — `catRuns` says its output is
@@ -104,7 +108,6 @@ Open work only. What the project has already proved is described under
 
 | Task | Priority | Notes |
 | :--- | :--- | :--- |
-| **The scan idioms' divergence** | Medium | `runsTo_scanLoop` covers `[>]` only when a zero exists to the right, and `ARCHITECTURE.md` asserts in prose that the loop diverges otherwise — a claim nothing in the development proves. The machinery is already here: `loop_incVal_never_halts` (`Theory.Semantics`) proves a Brainfuck program never halts, by strong induction showing `stepsToHalt n = n` for every fuel, and the same shape should carry over with the invariant "every cell from the pointer rightward is nonzero", which `incPtr` preserves. The hypothesis is the awkward part: an infinite tape that is nonzero everywhere to the right is a statement about infinitely many cells, so it is worth checking that it states cleanly before assuming the proof does. Closing this would also let the prose stop asserting what it cannot cite. |
 | **Idioms as composable fragments** | Low | The idiom theorems are stated on a program that is exactly the idiom, so `runsTo_moveLoop` says what `[->+<]` does when it is the whole program, not when it sits inside one. The compiler layer solved this already — `Theory.Transfer` states its loops with `Reaches` and hypotheses pinning the slots a fragment occupies, precisely so fragments compose — and `RunsTo_append` is the tool. Restating the idioms that way would make them usable for proving things about real programs assembled from them, which is the point of having them. Whether it is worth the restatement depends on there being a program that wants them. |
 | **More Brainfuck programs** | Low | `cat` established that `decide` is not the constraint and that the interesting statements are input-quantified. The obvious next ones are the two-cell adder `,>,[-<+>]<.` (measured: 26 steps on `3, 4`, so well within reach) and `echo`. Neither is likely to teach anything new about the semantics, which is why this is Low rather than a natural successor to the `cat` work — it would be more examples of a thing already demonstrated, not a new kind of result. |
 
@@ -174,9 +177,8 @@ lake lint           # Runs the linter
 
 This repo uses standard Mathlib naming conventions and the shared guard scripts
 from [lean-guards](https://github.com/bangyen/lean-guards), vendored as a
-submodule at `scripts/`. If you are interested in extending the formalization —
-for example, completing the `jzdec` translation or taking a first step toward
-the completeness proof — feel free to open a pull request.
+submodule at `scripts/`. If you are interested in extending the formalization,
+the [Roadmap](#roadmap) lists the open work; feel free to open a pull request.
 
 ## Citation
 

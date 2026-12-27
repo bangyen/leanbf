@@ -120,4 +120,20 @@ example : ((run 20 scanLoop { scanStart with ptr := 3 }).map fun s => s.ptr)
     = some 3 := by
   decide
 
+example (n : Nat) (s : State) (h : ∀ j : Nat, s.tape (s.ptr + (j : Int)) ≠ 0) :
+    stepsToHalt n scanLoop s = n :=
+  stepsToHalt_scanLoop n s h
+
+example (n : Nat) (s : State) (h : ∀ j : Nat, s.tape (s.ptr - (j : Int)) ≠ 0) :
+    stepsToHalt n scanLeftLoop s = n :=
+  stepsToHalt_scanLeftLoop n s h
+
+/-- On a tape of all ones neither scan ever halts: the hypothesis is
+    satisfiable, so the divergence theorems are not vacuous. -/
+example : ¬ halts scanLoop { State.mkEmpty with tape := fun _ => 1 } :=
+  scanLoop_never_halts _ (fun _ => Nat.one_ne_zero)
+
+example : ¬ halts scanLeftLoop { State.mkEmpty with tape := fun _ => 1 } :=
+  scanLeftLoop_never_halts _ (fun _ => Nat.one_ne_zero)
+
 end LeanBF.Tests

@@ -40,4 +40,27 @@ example : ∃ B : Program, ¬ ComputablePred (fun m : Nat =>
     halts B (simState { pc := 0, c1 := 2 ^ m, c2 := 0 })) :=
   brainfuck_halting_undecidable
 
+example : parse "+>>,<<" = loadCounter := parse_loadCounter
+
+example (B : Program) (k n : Nat) :
+    stepsToHalt (n + 6) (loadCounter ++ B) { State.mkEmpty with input := [k] } =
+      stepsToHalt n B (simState { pc := 0, c1 := k, c2 := 0 }) + 6 :=
+  stepsToHalt_loadCounter B k n
+
+example (B : Program) (k : Nat) :
+    halts (loadCounter ++ B) { State.mkEmpty with input := [k] } ↔
+      halts B (simState { pc := 0, c1 := k, c2 := 0 }) :=
+  halts_loadCounter_iff B k
+
+/-- The universal program again, now from a blank tape with one input. -/
+example : ∃ (B : Program), ∀ (c n : Nat),
+    halts B { State.mkEmpty with input := [2 ^ Nat.pair c n] } ↔
+      (Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n).Dom :=
+  universal_brainfuck_input
+
+/-- Undecidability with the tape blank and only the input stream varying. -/
+example : ∃ B : Program, ¬ ComputablePred (fun m : Nat =>
+    halts B { State.mkEmpty with input := [2 ^ m] }) :=
+  brainfuck_input_halting_undecidable
+
 end LeanBF.Tests

@@ -61,7 +61,7 @@ A two-counter Minsky machine (`Minsky.State`) has a program counter `pc` and
 two unbounded counters `c1`, `c2`. Instructions are `inc1`, `inc2`,
 `jzdec1`, `jzdec2`, and `halt`; `step` reads the instruction at `pc` and
 `RunsTo` is its reflexive-transitive closure. This is the model Brainfuck
-will be shown to simulate.
+is shown to simulate, in `Theory.Simulate`.
 
 ### The Compiler (`LeanBF.Core.Compiler`)
 
@@ -235,7 +235,11 @@ project convention that `Core` files contain only definitions.
   casts need `push_cast` where the draining loops needed nothing.
   `runsTo_scanLeftLoop` mirrors it for `[<]`, the one idiom the repository
   already writes: `Examples.helloWorld` uses `[<]` to return to the start of
-  its working cells. Divergence when no zero exists is not proven here.
+  its working cells. When no zero exists, `scanLoop_never_halts` and
+  `scanLeftLoop_never_halts` prove divergence: `stepsToHalt_scanLoop` and
+  `stepsToHalt_scanLeftLoop` show the loop outlasts every step bound, by
+  strong induction, since one iteration costs two steps and leaves every
+  remaining cell nonzero.
   Each idiom is tied back to its source characters by `rfl`
   (`parse_moveLoop`, `parse_dupLoop`, `parse_scanLoop`,
   `parse_scanLeftLoop`). `[-]` needs nothing new here:
@@ -421,9 +425,13 @@ The chain runs `Nat.Partrec.Code` → register machine → two counters → Mins
   exactly when code `c` halts on input `n`, and
   `brainfuck_halting_undecidable`, which
   draws the conclusion: no computable predicate decides whether that program
-  halts on a given input. The program does not depend on the code or the
-  input, and the starting tape is a computable function of both, so a decider
-  would contradict `ComputablePred.halting_problem`.
+  halts on a given starting tape. The program does not depend on the code or
+  the input, and the starting tape is a computable function of both, so a
+  decider would contradict `ComputablePred.halting_problem`. Prefixing
+  `loadCounter` (`+>>,<<`) reads the counter from the input stream instead;
+  `halts_loadCounter_iff` shows this preserves halting, which gives
+  `universal_brainfuck_input` and `brainfuck_input_halting_undecidable`, the
+  same two results from a blank tape with only the input varying.
 
 ## Example Programs
 

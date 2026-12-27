@@ -45,8 +45,8 @@ with the hypothesis that no earlier cell is zero — without that minimality the
 statement would be false, since the loop stops at the *first* zero it meets,
 not at the one chosen. The induction is on `k` rather than on a cell's value,
 and the pointer arithmetic is over `Int`, so the casts need `push_cast` where
-the earlier proofs needed nothing. Divergence in the absence of a zero is not
-proven here; only the terminating case is.
+the earlier proofs needed nothing. The other case is `scanLoop_never_halts`:
+when every cell from the pointer rightward is nonzero, the loop never halts.
 
 ## Main definitions
 
@@ -76,6 +76,13 @@ proven here; only the terminating case is.
 * `loop_free_scanLeftBody`: The left scan loop's body contains no loop.
 * `runsTo_scanLoop`: The scan loop stops on the nearest zero to the right.
 * `runsTo_scanLeftLoop`: The left scan stops on the nearest zero to the left.
+* `stepsToHalt_scanLoop`: With no zero to the right, the scan outlasts any
+  step bound.
+* `scanLoop_never_halts`: With no zero to the right, the scan never halts.
+* `stepsToHalt_scanLeftLoop`: With no zero to the left, the left scan outlasts
+  any step bound.
+* `scanLeftLoop_never_halts`: With no zero to the left, the left scan never
+  halts.
 -/
 
 namespace LeanBF
@@ -502,5 +509,77 @@ theorem runsTo_scanLeftLoop (k : Nat) (s : State)
       rw [hfinal] at hrest
       exact RunsTo.step scanLeftLoop s s ([.dec_ptr] ++ scanLeftLoop) _ hstep
         (RunsTo_append scanLeftLoop s.decPtr _ hbody hrest)
+
+/-- The scan loop `[>]` is still running after any number of steps when no cell
+    from the pointer rightward is zero. Each iteration costs two steps and leaves
+    the hypothesis true of the moved pointer, so the induction goes down by two. -/
+theorem stepsToHalt_scanLoop (n : Nat) (s : State)
+    (h : ∀ j : Nat, s.tape (s.ptr + (j : Int)) ≠ 0) :
+    stepsToHalt n scanLoop s = n := by
+  induction n using Nat.strong_induction_on generalizing s with
+  | _ n ih =>
+    have hnz : s.currentVal ≠ 0 := by
+      simp only [State.currentVal]
+      simpa only [Nat.cast_zero, Int.add_zero] using h 0
+    have hstep : step scanLoop s = some ([.inc_ptr] ++ scanLoop, s) := by
+      simp only [scanLoop, step, if_neg hnz, List.append_nil]
+    have hmove : step ([.inc_ptr] ++ scanLoop) s = some (scanLoop, s.incPtr) := rfl
+    match n with
+    | 0 => rfl
+    | 1 => simp only [stepsToHalt, hstep]
+    | m + 2 =>
+      have h' : ∀ j : Nat, (s.incPtr).tape ((s.incPtr).ptr + (j : Int)) ≠ 0 := by
+        intro j
+        simp only [State.incPtr]
+        rw [show s.ptr + 1 + (j : Int) = s.ptr + ((j + 1 : Nat) : Int) by push_cast; ring]
+        exact h (j + 1)
+      simp only [stepsToHalt, hstep, hmove, ih m (by omega) s.incPtr h']
+
+/-- The scan loop `[>]` never halts when no cell from the pointer rightward is
+    zero, the
+    case `runsTo_scanLoop` excludes. -/
+theorem scanLoop_never_halts (s : State)
+    (h : ∀ j : Nat, s.tape (s.ptr + (j : Int)) ≠ 0) :
+    ¬ halts scanLoop s := by
+  rintro ⟨n, hn⟩
+  unfold haltsWithin at hn
+  rw [stepsToHalt_scanLoop n s h] at hn
+  exact Nat.lt_irrefl n hn
+
+/-- The left scan loop `[<]` is still running after any number of steps when no cell
+    from the pointer leftward is zero. Each iteration costs two steps and leaves
+    the hypothesis true of the moved pointer, so the induction goes down by two. -/
+theorem stepsToHalt_scanLeftLoop (n : Nat) (s : State)
+    (h : ∀ j : Nat, s.tape (s.ptr - (j : Int)) ≠ 0) :
+    stepsToHalt n scanLeftLoop s = n := by
+  induction n using Nat.strong_induction_on generalizing s with
+  | _ n ih =>
+    have hnz : s.currentVal ≠ 0 := by
+      simp only [State.currentVal]
+      simpa only [Nat.cast_zero, Int.sub_zero] using h 0
+    have hstep : step scanLeftLoop s = some ([.dec_ptr] ++ scanLeftLoop, s) := by
+      simp only [scanLeftLoop, step, if_neg hnz, List.append_nil]
+    have hmove : step ([.dec_ptr] ++ scanLeftLoop) s = some (scanLeftLoop, s.decPtr) := rfl
+    match n with
+    | 0 => rfl
+    | 1 => simp only [stepsToHalt, hstep]
+    | m + 2 =>
+      have h' : ∀ j : Nat, (s.decPtr).tape ((s.decPtr).ptr - (j : Int)) ≠ 0 := by
+        intro j
+        simp only [State.decPtr]
+        rw [show s.ptr - 1 - (j : Int) = s.ptr - ((j + 1 : Nat) : Int) by push_cast; ring]
+        exact h (j + 1)
+      simp only [stepsToHalt, hstep, hmove, ih m (by omega) s.decPtr h']
+
+/-- The left scan loop `[<]` never halts when no cell from the pointer leftward is
+    zero, the
+    mirror of `scanLoop_never_halts`. -/
+theorem scanLeftLoop_never_halts (s : State)
+    (h : ∀ j : Nat, s.tape (s.ptr - (j : Int)) ≠ 0) :
+    ¬ halts scanLeftLoop s := by
+  rintro ⟨n, hn⟩
+  unfold haltsWithin at hn
+  rw [stepsToHalt_scanLeftLoop n s h] at hn
+  exact Nat.lt_irrefl n hn
 
 end LeanBF

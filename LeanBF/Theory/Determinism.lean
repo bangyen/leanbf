@@ -48,11 +48,13 @@ theorem runsTo_deterministic : ∀ (c : Program × State) (t₁ t₂ : State),
       intro h₂
       cases h₂ with
       | halt => rfl
-      | step _ _ _ _ _ hstep _ => exact absurd hstep (by simp only [step_empty]; simp)
+      | step _ _ _ _ _ hstep _ =>
+          exact absurd hstep (by simp only [step_empty, reduceCtorEq, not_false_eq_true])
   | step p s s' p' s_final hstep _ ih =>
       intro h₂
       cases h₂ with
-      | halt => exact absurd hstep (by simp only [step_empty]; simp)
+      | halt =>
+          exact absurd hstep (by simp only [step_empty, reduceCtorEq, not_false_eq_true])
       | step _ _ s'' p'' _ hstep₂ hrest₂ =>
           have hpair : (p', s') = (p'', s'') :=
             step_deterministic p s (p', s') (p'', s'') hstep hstep₂

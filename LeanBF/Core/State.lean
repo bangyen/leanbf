@@ -19,6 +19,10 @@ import Mathlib.Data.Int.Basic
 * `State.incPtr`: Move the pointer right (`>`).
 * `State.decPtr`: Move the pointer left (`<`).
 * `State.currentVal`: The value of the current cell.
+
+## Theorems
+
+* `ext`: Two states with equal fields are equal.
 -/
 
 namespace LeanBF

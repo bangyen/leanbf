@@ -17,6 +17,7 @@ import LeanBF.Theory.Invariance
 import LeanBF.Theory.Loader
 import LeanBF.Theory.Loop
 import LeanBF.Theory.Packing
+import LeanBF.Theory.Printer
 import LeanBF.Theory.Semantics
 import LeanBF.Theory.Simulate
 import LeanBF.Theory.Simulation
@@ -25,6 +26,7 @@ import LeanBF.Theory.Trace
 import LeanBF.Theory.Transfer
 import LeanBF.Theory.Undecidable
 import LeanBF.Theory.Universal
+import LeanBF.Theory.WriteFree
 
 /-!
 # Theory Aggregator

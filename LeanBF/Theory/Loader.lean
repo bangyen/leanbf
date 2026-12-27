@@ -23,12 +23,15 @@ accumulator: `[->++<]` drains it into the scratch cell two at a time, and
 `[-<+>]` moves the scratch cell back.
 
 Every state the loader passes through between its loops has the same shape,
-which `loaderState` names, so each loop is one lemma from a `loaderState` to
-another and `RunsTo_append` chains them.
+which `workState` names, so each loop is one lemma from a `workState` to
+another and `RunsTo_append` chains them. `workState` is stated over an
+arbitrary state, so that `Theory.Printer` can reuse it on whatever tape the
+compiled program leaves.
 
 ## Main definitions
 
-* `loaderState`: The tape during loading, by pointer and three cells.
+* `workState`: A state with its pointer and three working cells set.
+* `flagState`: The blank tape with the running flag set.
 * `doubleLoop`: The loop `[->++<]`, draining a cell doubled to its right.
 * `returnLoop`: The loop `[-<+>]`, draining a cell to its left.
 * `powerLoop`: The outer loop, doubling the accumulator once per unit.
@@ -41,6 +44,7 @@ another and `RunsTo_append` chains them.
 * `runsTo_returnLoop`: The return loop moves the scratch to the accumulator.
 * `runsTo_powerLoop`: The outer loop multiplies by a power of two.
 * `runsTo_loadPower`: The loader reaches the simulating state for `2 ^ m`.
+* `halts_iff_exists_runsTo`: Halting is having a halting run.
 * `halts_append_iff`: A prefix that halts can be dropped from a halting
   question.
 * `halts_loadPower_iff`: Loading the counter from input preserves halting.
@@ -48,14 +52,15 @@ another and `RunsTo_append` chains them.
 
 namespace LeanBF
 
-/-- The loader's state between loops: pointer `p`, the running flag set,
-    accumulator `a`, scratch `b`, countdown `c`, and the input consumed. -/
-def loaderState (p : Int) (a b c : Nat) : State where
-  ptr := p
-  tape := fun i =>
-    if i = 0 then 1 else if i = 2 then a else if i = 3 then b else if i = 4 then c else 0
-  input := []
-  output := []
+/-- The state `s` with the pointer at `p` and the three working cells `2`,
+    `3` and `4` holding `a`, `b` and `c`. -/
+def workState (s : State) (p : Int) (a b c : Nat) : State :=
+  { s with
+    ptr := p
+    tape := fun i => if i = 2 then a else if i = 3 then b else if i = 4 then c else s.tape i }
+
+/-- The blank tape with the running flag set, which the loader works over. -/
+def flagState : State := simState { pc := 0, c1 := 0, c2 := 0 }
 
 /-- The loop `[->++<]`, draining a cell into twice as much on its right. -/
 def doubleLoop : Program :=
@@ -83,19 +88,19 @@ theorem parse_loadPower : parse "+>>+>>,[-<<[->++<]>[-<+>]>]<<<<" = loadPower :=
 
 /-- The double loop empties the accumulator, adding twice it to the scratch
     cell. -/
-theorem runsTo_doubleLoop (a b c : Nat) :
-    RunsTo (doubleLoop, loaderState 2 a b c) (loaderState 2 0 (b + 2 * a) c) := by
+theorem runsTo_doubleLoop (s : State) (a b c : Nat) :
+    RunsTo (doubleLoop, workState s 2 a b c) (workState s 2 0 (b + 2 * a) c) := by
   induction a generalizing b with
   | zero => exact RunsTo.step _ _ _ [] _ rfl (RunsTo.halt _)
   | succ a ih =>
     have hbody : runSeq [.dec_val, .inc_ptr, .inc_val, .inc_val, .dec_ptr]
-        (loaderState 2 (a + 1) b c) = loaderState 2 a (b + 2) c := by
+        (workState s 2 (a + 1) b c) = workState s 2 a (b + 2) c := by
       refine State.ext rfl (funext fun i => ?_) rfl rfl
       simp only [runSeq, stepOne, State.decVal, State.incVal, State.modifyCell,
-        State.incPtr, State.decPtr, loaderState]
-      split_ifs <;> omega
+        State.incPtr, State.decPtr, workState]
+      split_ifs <;> first | rfl | omega
     have hrun := runsTo_of_loopFree [.dec_val, .inc_ptr, .inc_val, .inc_val, .dec_ptr]
-      (loaderState 2 (a + 1) b c) (by simp only [LoopFree, ne_eq, reduceCtorEq,
+      (workState s 2 (a + 1) b c) (by simp only [LoopFree, ne_eq, reduceCtorEq,
         not_false_eq_true, implies_true, and_self])
     rw [hbody] at hrun
     have hrest := ih (b + 2)
@@ -103,19 +108,19 @@ theorem runsTo_doubleLoop (a b c : Nat) :
     exact RunsTo.step _ _ _ _ _ rfl (RunsTo_append doubleLoop _ _ hrun hrest)
 
 /-- The return loop empties the scratch cell into the accumulator. -/
-theorem runsTo_returnLoop (a b c : Nat) :
-    RunsTo (returnLoop, loaderState 3 a b c) (loaderState 3 (a + b) 0 c) := by
+theorem runsTo_returnLoop (s : State) (a b c : Nat) :
+    RunsTo (returnLoop, workState s 3 a b c) (workState s 3 (a + b) 0 c) := by
   induction b generalizing a with
   | zero => exact RunsTo.step _ _ _ [] _ rfl (RunsTo.halt _)
   | succ b ih =>
     have hbody : runSeq [.dec_val, .dec_ptr, .inc_val, .inc_ptr]
-        (loaderState 3 a (b + 1) c) = loaderState 3 (a + 1) b c := by
+        (workState s 3 a (b + 1) c) = workState s 3 (a + 1) b c := by
       refine State.ext rfl (funext fun i => ?_) rfl rfl
       simp only [runSeq, stepOne, State.decVal, State.incVal, State.modifyCell,
-        State.incPtr, State.decPtr, loaderState]
-      split_ifs <;> omega
+        State.incPtr, State.decPtr, workState]
+      split_ifs <;> first | rfl | omega
     have hrun := runsTo_of_loopFree [.dec_val, .dec_ptr, .inc_val, .inc_ptr]
-      (loaderState 3 a (b + 1) c) (by simp only [LoopFree, ne_eq, reduceCtorEq,
+      (workState s 3 a (b + 1) c) (by simp only [LoopFree, ne_eq, reduceCtorEq,
         not_false_eq_true, implies_true, and_self])
     rw [hbody] at hrun
     have hrest := ih (a + 1)
@@ -123,29 +128,29 @@ theorem runsTo_returnLoop (a b c : Nat) :
     exact RunsTo.step _ _ _ _ _ rfl (RunsTo_append returnLoop _ _ hrun hrest)
 
 /-- The outer loop doubles the accumulator once per unit of the countdown. -/
-theorem runsTo_powerLoop (a c : Nat) :
-    RunsTo (powerLoop, loaderState 4 a 0 c) (loaderState 4 (a * 2 ^ c) 0 0) := by
+theorem runsTo_powerLoop (s : State) (a c : Nat) :
+    RunsTo (powerLoop, workState s 4 a 0 c) (workState s 4 (a * 2 ^ c) 0 0) := by
   induction c generalizing a with
   | zero =>
     rw [pow_zero, Nat.mul_one]
     exact RunsTo.step _ _ _ [] _ rfl (RunsTo.halt _)
   | succ c ih =>
-    have hhead : RunsTo ([.dec_val, .dec_ptr, .dec_ptr], loaderState 4 a 0 (c + 1))
-        (loaderState 2 a 0 c) := by
-      have heq : runSeq [.dec_val, .dec_ptr, .dec_ptr] (loaderState 4 a 0 (c + 1))
-          = loaderState 2 a 0 c := by
+    have hhead : RunsTo ([.dec_val, .dec_ptr, .dec_ptr], workState s 4 a 0 (c + 1))
+        (workState s 2 a 0 c) := by
+      have heq : runSeq [.dec_val, .dec_ptr, .dec_ptr] (workState s 4 a 0 (c + 1))
+          = workState s 2 a 0 c := by
         refine State.ext rfl (funext fun i => ?_) rfl rfl
-        simp only [runSeq, stepOne, State.decVal, State.modifyCell, State.decPtr, loaderState]
-        split_ifs <;> omega
+        simp only [runSeq, stepOne, State.decVal, State.modifyCell, State.decPtr, workState]
+        split_ifs <;> first | rfl | omega
       rw [← heq]
       exact runsTo_of_loopFree _ _ (by simp only [LoopFree, ne_eq, reduceCtorEq,
         not_false_eq_true, implies_true, and_self])
-    have hdouble := runsTo_doubleLoop a 0 c
-    have hright : RunsTo ([.inc_ptr], loaderState 2 0 (0 + 2 * a) c)
-        (loaderState 3 0 (0 + 2 * a) c) := RunsTo.step _ _ _ [] _ rfl (RunsTo.halt _)
-    have hreturn := runsTo_returnLoop 0 (0 + 2 * a) c
-    have hlast : RunsTo ([.inc_ptr], loaderState 3 (0 + (0 + 2 * a)) 0 c)
-        (loaderState 4 (0 + (0 + 2 * a)) 0 c) := RunsTo.step _ _ _ [] _ rfl (RunsTo.halt _)
+    have hdouble := runsTo_doubleLoop s a 0 c
+    have hright : RunsTo ([.inc_ptr], workState s 2 0 (0 + 2 * a) c)
+        (workState s 3 0 (0 + 2 * a) c) := RunsTo.step _ _ _ [] _ rfl (RunsTo.halt _)
+    have hreturn := runsTo_returnLoop s 0 (0 + 2 * a) c
+    have hlast : RunsTo ([.inc_ptr], workState s 3 (0 + (0 + 2 * a)) 0 c)
+        (workState s 4 (0 + (0 + 2 * a)) 0 c) := RunsTo.step _ _ _ [] _ rfl (RunsTo.halt _)
     have hbody := RunsTo_append _ _ _ (RunsTo_append _ _ _ (RunsTo_append _ _ _
       (RunsTo_append _ _ _ hhead hdouble) hright) hreturn) hlast
     have hrest := ih (0 + (0 + 2 * a))
@@ -158,41 +163,43 @@ theorem runsTo_loadPower (m : Nat) :
     RunsTo (loadPower, { State.mkEmpty with input := [m] })
       (simState { pc := 0, c1 := 2 ^ m, c2 := 0 }) := by
   have hread : RunsTo ([.inc_val, .inc_ptr, .inc_ptr, .inc_val, .inc_ptr, .inc_ptr, .read],
-      { State.mkEmpty with input := [m] }) (loaderState 4 1 0 m) := by
+      { State.mkEmpty with input := [m] }) (workState flagState 4 1 0 m) := by
     have heq : runSeq [.inc_val, .inc_ptr, .inc_ptr, .inc_val, .inc_ptr, .inc_ptr, .read]
-        { State.mkEmpty with input := [m] } = loaderState 4 1 0 m := by
+        { State.mkEmpty with input := [m] } = workState flagState 4 1 0 m := by
       refine State.ext rfl (funext fun i => ?_) rfl rfl
       simp only [runSeq, stepOne, State.incVal, State.modifyCell, State.incPtr,
-        State.mkEmpty, loaderState]
-      split_ifs <;> omega
-    rw [← heq]
-    exact runsTo_of_loopFree _ _ (by simp only [LoopFree, ne_eq, reduceCtorEq,
-      not_false_eq_true, implies_true, and_self])
-  have hback : RunsTo ([.dec_ptr, .dec_ptr, .dec_ptr, .dec_ptr],
-      loaderState 4 (1 * 2 ^ m) 0 0) (simState { pc := 0, c1 := 2 ^ m, c2 := 0 }) := by
-    have heq : runSeq [.dec_ptr, .dec_ptr, .dec_ptr, .dec_ptr]
-        (loaderState 4 (1 * 2 ^ m) 0 0) = simState { pc := 0, c1 := 2 ^ m, c2 := 0 } := by
-      refine State.ext rfl (funext fun i => ?_) rfl rfl
-      simp only [runSeq, stepOne, State.decPtr, loaderState, simState, Nat.one_mul]
+        State.mkEmpty, workState, flagState, simState]
       split_ifs <;> first | rfl | omega
     rw [← heq]
     exact runsTo_of_loopFree _ _ (by simp only [LoopFree, ne_eq, reduceCtorEq,
       not_false_eq_true, implies_true, and_self])
-  exact RunsTo_append _ _ _ (RunsTo_append _ _ _ hread (runsTo_powerLoop 1 m)) hback
+  have hback : RunsTo ([.dec_ptr, .dec_ptr, .dec_ptr, .dec_ptr],
+      workState flagState 4 (1 * 2 ^ m) 0 0) (simState { pc := 0, c1 := 2 ^ m, c2 := 0 }) := by
+    have heq : runSeq [.dec_ptr, .dec_ptr, .dec_ptr, .dec_ptr]
+        (workState flagState 4 (1 * 2 ^ m) 0 0) = simState { pc := 0, c1 := 2 ^ m, c2 := 0 } := by
+      refine State.ext rfl (funext fun i => ?_) rfl rfl
+      simp only [runSeq, stepOne, State.decPtr, workState, flagState, simState, Nat.one_mul]
+      split_ifs <;> first | rfl | omega
+    rw [← heq]
+    exact runsTo_of_loopFree _ _ (by simp only [LoopFree, ne_eq, reduceCtorEq,
+      not_false_eq_true, implies_true, and_self])
+  exact RunsTo_append _ _ _ (RunsTo_append _ _ _ hread (runsTo_powerLoop flagState 1 m)) hback
+
+/-- Halting within some bound is having a halting run. -/
+theorem halts_iff_exists_runsTo (P : Program) (s : State) :
+    halts P s ↔ ∃ t, RunsTo (P, s) t := by
+  constructor
+  · rintro ⟨n, hn⟩
+    exact RunsTo_of_haltsWithin n P s hn
+  · rintro ⟨t, ht⟩
+    rcases run_of_RunsTo (P, s) t ht with ⟨n, _, hsteps⟩
+    exact ⟨n + 1, by unfold haltsWithin; rw [hsteps]; exact Nat.lt_succ_self n⟩
 
 /-- When a prefix runs to `s'`, the whole program halts exactly when the rest
     halts from `s'`. -/
 theorem halts_append_iff {A : Program} (B : Program) {s s' : State}
     (h : RunsTo (A, s) s') : halts (A ++ B) s ↔ halts B s' := by
-  have hiff : ∀ (P : Program) (u : State), halts P u ↔ ∃ t, RunsTo (P, u) t := by
-    intro P u
-    constructor
-    · rintro ⟨n, hn⟩
-      exact RunsTo_of_haltsWithin n P u hn
-    · rintro ⟨t, ht⟩
-      rcases run_of_RunsTo (P, u) t ht with ⟨n, _, hsteps⟩
-      exact ⟨n + 1, by unfold haltsWithin; rw [hsteps]; exact Nat.lt_succ_self n⟩
-  rw [hiff, hiff]
+  rw [halts_iff_exists_runsTo, halts_iff_exists_runsTo]
   constructor
   · rintro ⟨t, ht⟩
     rcases runsTo_append_factor _ t ht A B s rfl with ⟨u, hA, hB⟩

@@ -40,9 +40,13 @@ every instruction.
 * `toMinsky_length`: Translation preserves length.
 * `toMinsky_getElem`: Reading a translated slot.
 * `step_toMinsky`: The two step relations agree.
+* `runsTo_toMinsky`: A register run is a Minsky run between the translated
+  states.
 * `runsTo_toMinsky_iff`: The two machines halt together.
 * `minsky_halts_iff`: A register machine halts exactly when the Minsky
   machine it compiles to does.
+* `minsky_runsTo_packed`: The Minsky machine halts holding the packed form of
+  the register machine's final file.
 -/
 
 namespace LeanBF
@@ -141,6 +145,27 @@ theorem step_toMinsky (p : Program) (hm : MentionsBelow p 2) (s : State) :
       rw [LeanBF.Minsky.step, hpc, toMinsky_getElem, hget]
       simp only [Option.map_some, toMinskyInstr, step, hget, Option.map_none]
 
+/-- A run of the two-register program is a run of the Minsky program between
+    the translated states, one step matching one step. -/
+theorem runsTo_toMinsky (p : Program) (hm : MentionsBelow p 2) (s v : State)
+    (hv : RunsTo p s v) :
+    LeanBF.Minsky.RunsTo (toMinsky p) (toMinskyState s) (toMinskyState v) := by
+  induction hv with
+  | halt w hterm =>
+      refine LeanBF.Minsky.RunsTo.halt _ ?_
+      rw [toMinsky_getElem]
+      rcases hterm with hh | hn
+      · left
+        rw [show (toMinskyState w).pc = w.pc from rfl, hh]
+        simp only [Option.map_some, toMinskyInstr]
+      · right
+        rw [show (toMinskyState w).pc = w.pc from rfl, hn]
+        simp only [Option.map_none]
+  | step a b c hstep _ ih =>
+      refine LeanBF.Minsky.RunsTo.step _ (toMinskyState b) _ ?_ ih
+      rw [step_toMinsky p hm a, hstep]
+      simp only [Option.map_some]
+
 /-- The two machines halt together. One step matches one step, so each
     direction is an induction that rewrites the step and appeals to itself —
     no counting, and no path of unknown length to recover. -/
@@ -194,22 +219,7 @@ theorem runsTo_toMinsky_iff (p : Program) (hm : MentionsBelow p 2) (s : State) :
           rcases ih s' hstep with ⟨v, hv⟩
           exact ⟨v, RunsTo.step s s' v hsrc hv⟩
   · rintro ⟨v, hv⟩
-    induction hv with
-    | halt w hterm =>
-        refine ⟨toMinskyState w, LeanBF.Minsky.RunsTo.halt _ ?_⟩
-        rw [toMinsky_getElem]
-        rcases hterm with hh | hn
-        · left
-          rw [show (toMinskyState w).pc = w.pc from rfl, hh]
-          simp only [Option.map_some, toMinskyInstr]
-        · right
-          rw [show (toMinskyState w).pc = w.pc from rfl, hn]
-          simp only [Option.map_none]
-    | step a b c hstep _ ih =>
-        rcases ih with ⟨u, hu⟩
-        refine ⟨u, LeanBF.Minsky.RunsTo.step _ (toMinskyState b) _ ?_ hu⟩
-        rw [step_toMinsky p hm a, hstep]
-        simp only [Option.map_some]
+    exact ⟨toMinskyState v, runsTo_toMinsky p hm s v hv⟩
 
 /-- A register machine's Minsky image, and the counters it starts on. The
     input is packed into the first counter as `2 ^ m`. -/
@@ -224,6 +234,22 @@ theorem minsky_halts_iff (p : Program) (R : Nat) (hm : MentionsBelow p R) (hR : 
       if_neg (by omega : ¬ (1 : Nat) = 0)]
   rw [← hinit, runsTo_toMinsky_iff (compile p) (compile_mentions p)]
   exact compile_halts_iff p R hm hR m
+
+/-- When a register machine halts with file `v.regs`, its Minsky image halts
+    with that file packed into the first counter and the second empty. -/
+theorem minsky_runsTo_packed (p : Program) (R : Nat) (hm : MentionsBelow p R) (hR : 0 < R)
+    (m : Nat) (v : State)
+    (hv : RunsTo p { pc := 0, regs := fun i => if i = 0 then m else 0 } v) :
+    ∃ u, LeanBF.Minsky.RunsTo (toMinsky (compile p)) { pc := 0, c1 := 2 ^ m, c2 := 0 } u ∧
+      u.c1 = packRange v.regs R ∧ u.c2 = 0 := by
+  have hinit : toMinskyState (packedInit m) = { pc := 0, c1 := 2 ^ m, c2 := 0 } := by
+    simp only [toMinskyState, packedInit, if_pos trivial,
+      if_neg (by omega : ¬ (1 : Nat) = 0)]
+  rcases runsTo_compile_of_runsTo p R hm _ v hv _ (simulates_init p R m hR) with
+    ⟨t, ht, _, hpack, hscratch, _⟩
+  refine ⟨toMinskyState t, ?_, hpack, hscratch⟩
+  rw [← hinit]
+  exact runsTo_toMinsky (compile p) (compile_mentions p) _ t ht
 
 end Register
 

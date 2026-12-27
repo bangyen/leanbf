@@ -6,6 +6,7 @@ Authors: Bangyen Pham
 
 import Tests.Universal.Builder
 import Tests.Universal.Convention
+import Tests.Universal.Machine
 import Tests.Universal.Primrec
 import Tests.Universal.Search
 

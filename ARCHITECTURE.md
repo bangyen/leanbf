@@ -376,7 +376,12 @@ The chain runs `Nat.Partrec.Code` → register machine → two counters → Mins
   halting from `loopState (Nat.pair c n) 0` is equivalent to code `c` halting
   on `n`. Because every fragment restores what it borrows, the state at the
   top of the next iteration is literally `loopState` with the bound raised,
-  which is what keeps both directions short.
+  which is what keeps both directions short. `universal_machine_value` says
+  more: when the code returns `x`, the machine halts with `x` in register
+  zero and every other register clear. `finishFrag` arranges that by clearing
+  the leftover argument and bound before halting, so that the packing layer
+  below turns the final file into `2 ^ x` rather than into a product with
+  `x` as one exponent among several.
 
 ### Packing down to two counters
 
@@ -421,9 +426,18 @@ The chain runs `Nat.Partrec.Code` → register machine → two counters → Mins
   `+>>+>>,[-<<[->++<]>[-<+>]>]<<<<`. From a blank tape it reads `m` and
   computes `2 ^ m`, and `runsTo_loadPower` says it halts in exactly the state
   a compiled Minsky program starts from. Every state between its loops is a
-  `loaderState`, so each loop is one lemma and `RunsTo_append` chains them.
+  `workState`, so each loop is one lemma and `RunsTo_append` chains them.
   `halts_append_iff` then drops any halting prefix from a halting question,
   and `halts_loadPower_iff` is its instance for the loader.
+- `Theory/Printer.lean`: `printLog`, the suffix
+  `>>->>[-]<<[-[-->+<]>[-<+>]>+<<]>>.`, which takes `2 ^ x` in cell `2` and
+  writes `x`. It counts halvings of `2 ^ x - 1`, which reaches zero exactly
+  when the count is done. `runsTo_printLog` assumes nothing about the cells a
+  compiled run may leave dirty. It works over the same `workState` as the
+  loader and shares its `returnLoop`.
+- `Theory/WriteFree.lean`: `WriteFree`, a program with no `.` at any depth.
+  `runsTo_output_of_writeFree` says a run of one leaves the output alone, and
+  `writeFree_compileProgram` that every compiled program is one.
 - `Theory/Undecidable.lean`: `universal_minsky` first — one two-counter
   Minsky program whose halting on `(2 ^ Nat.pair c n, 0)` is equivalent to
   code `c` halting on input `n`, which is the two-counter universality result
@@ -438,7 +452,14 @@ The chain runs `Nat.Partrec.Code` → register machine → two counters → Mins
   `loadPower` reads the number from the input stream instead, which gives
   `universal_brainfuck_input` and `brainfuck_input_halting_undecidable`: the
   same two results from a blank tape, with an ordinary number as the only
-  input.
+  input. Each universality theorem has a `_value` form that carries the
+  code's result as well as its halting: `minsky_runsTo_packed` takes the
+  register machine's final file through to the Minsky counters, giving
+  `universal_minsky_value`, and `universal_brainfuck_value` and
+  `universal_brainfuck_input_value` end with `2 ^ x` in cell `2`. The halting
+  forms are their first halves. Appending `printLog` gives
+  `universal_brainfuck_prints`: one program that writes `[x]` exactly when
+  the code returns `x`.
 
 ## Example Programs
 
@@ -504,8 +525,9 @@ being about the compiler rather than about that construction.
 - `LeanBF/Theory`: Theorems. The completeness half — tape algebra, semantics,
   determinism, loop machinery, invariance, the dispatch simulation — the
   undecidability half, in `Trace`, `Embed`, `Transfer`, `Arith`, `Godel`,
-  `Universal`, `Packing`, `Loader` and `Undecidable`, and `Idioms`, which
-  states the hand-written Brainfuck loops directly.
+  `Universal`, `Packing`, `Loader`, `Printer`, `WriteFree` and
+  `Undecidable`, and `Idioms`, which states the hand-written Brainfuck loops
+  directly.
 - `LeanBF/Examples`: Example programs, split into `Brainfuck` (programs
   written in Brainfuck) and `Minsky` (two-counter machines that exercise the
   compiler). Both keep the `LeanBF.Examples` namespace.

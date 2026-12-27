@@ -18,21 +18,24 @@ open LeanBF
 
 example : parse "+>>+>>,[-<<[->++<]>[-<+>]>]<<<<" = loadPower := parse_loadPower
 
-example (a b c : Nat) :
-    RunsTo (doubleLoop, loaderState 2 a b c) (loaderState 2 0 (b + 2 * a) c) :=
-  runsTo_doubleLoop a b c
+example (s : State) (a b c : Nat) :
+    RunsTo (doubleLoop, workState s 2 a b c) (workState s 2 0 (b + 2 * a) c) :=
+  runsTo_doubleLoop s a b c
 
-example (a b c : Nat) :
-    RunsTo (returnLoop, loaderState 3 a b c) (loaderState 3 (a + b) 0 c) :=
-  runsTo_returnLoop a b c
+example (s : State) (a b c : Nat) :
+    RunsTo (returnLoop, workState s 3 a b c) (workState s 3 (a + b) 0 c) :=
+  runsTo_returnLoop s a b c
 
-example (a c : Nat) :
-    RunsTo (powerLoop, loaderState 4 a 0 c) (loaderState 4 (a * 2 ^ c) 0 0) :=
-  runsTo_powerLoop a c
+example (s : State) (a c : Nat) :
+    RunsTo (powerLoop, workState s 4 a 0 c) (workState s 4 (a * 2 ^ c) 0 0) :=
+  runsTo_powerLoop s a c
 
 example (m : Nat) : RunsTo (loadPower, { State.mkEmpty with input := [m] })
     (simState { pc := 0, c1 := 2 ^ m, c2 := 0 }) :=
   runsTo_loadPower m
+
+example (P : Program) (s : State) : halts P s ↔ ∃ t, RunsTo (P, s) t :=
+  halts_iff_exists_runsTo P s
 
 example (A B : Program) (s s' : State) (h : RunsTo (A, s) s') :
     halts (A ++ B) s ↔ halts B s' :=

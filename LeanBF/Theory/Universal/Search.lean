@@ -33,7 +33,7 @@ same instruction that detects success also decodes it.
 ## Main definitions
 
 * `evalnPacked`: The step-bounded evaluator on one packed, encoded argument.
-* `searchTail`: The seven slots that test a bound and either retry or stop.
+* `searchTail`: The six slots that test a bound and either retry or leave.
 
 ## Theorems
 
@@ -43,7 +43,7 @@ same instruction that detects success also decodes it.
 * `evalnPacked_eq_succ_iff`: A nonzero result carries the answer.
 * `evalnPacked_dom_iff`: Some bound succeeds exactly when the code halts.
 * `searchTail_retry`: A failed bound clears up and raises the bound.
-* `searchTail_stop`: A successful bound decodes the answer and halts.
+* `searchTail_stop`: A successful bound decodes the answer and leaves.
 -/
 
 namespace LeanBF
@@ -113,8 +113,8 @@ theorem evalnPacked_dom_iff (c n : Nat) :
     | some x => simp only [Option.isSome_some]
 
 /-- The slots after the evaluator's fragment: clear the argument, test the
-    result, and either raise the bound and go round again or stop with the
-    answer.
+    result, and either raise the bound and go round again or leave with the
+    answer, exiting to the slot after the last.
 
     The test is a single `jzdec`. A zero result means the bound was too
     small; a nonzero one is `x + 1`, and the same instruction's decrement
@@ -127,8 +127,7 @@ def searchTail (out k arg res blk head base : Nat) : Program :=
    Instruction.inc k (base + 3),
    Instruction.jzdec blk head head,
    Instruction.jzdec res (base + 6) (base + 5),
-   Instruction.inc out (base + 4),
-   Instruction.halt]
+   Instruction.inc out (base + 4)]
 
 /-- A bound that failed: clear the argument, fall through the test, raise
     the bound, and return to the head. -/
@@ -174,12 +173,14 @@ theorem searchTail_retry (p : Program) (out k arg res blk head base : Nat)
     simp only [hs3, setReg, if_neg hqk, hs1, if_neg hqa]
 
 /-- A bound that succeeded: the test's own decrement decodes the answer,
-    which is then drained to the output, and the machine halts. -/
+    which is then drained to the output. The two registers the tail consumed
+    are left clear and every other one is untouched. -/
 theorem searchTail_stop (p : Program) (out k arg res blk head base : Nat)
     (hro : res ≠ out) (hra : res ≠ arg) (hoa : out ≠ arg)
     (hemb : EmbeddedAt p base (searchTail out k arg res blk head base)) :
     ∀ (s : State) (x : Nat), s.pc = base → s.regs res = x + 1 → s.regs out = 0 →
-      ∃ t, RunsTo p s t ∧ t.pc = base + 6 ∧ t.regs out = x := by
+      ∃ t, Reaches p s t ∧ t.pc = base + 6 ∧ t.regs out = x ∧ t.regs arg = 0 ∧
+        t.regs res = 0 ∧ ∀ q, q ≠ out → q ≠ arg → q ≠ res → t.regs q = s.regs q := by
   intro s x hpc hres hout
   have hg := embeddedAt_get p base _ hemb
   -- Clear the argument the evaluator consumed.
@@ -200,15 +201,16 @@ theorem searchTail_stop (p : Program) (out k arg res blk head base : Nat)
   have hdrain := drain_reaches p res out (base + 4) (base + 6) hro
     (hg 4 _ rfl) (hg 5 _ rfl) (s2.regs res) s2 rfl rfl
   set s3 : State := drained res out (base + 6) (s2.regs res) s2 with hs3
-  refine ⟨s3, ?_, by simp only [hs3, drained], ?_⟩
-  · -- The drain lands on the halt slot, which terminates the run.
-    refine runsTo_of_reaches_halt p s s3
-      (reaches_trans hclr (Reaches.step _ _ _ hstepTest hdrain)) (Or.inl ?_)
-    simp only [hs3, drained]
-    exact hg 6 _ rfl
+  refine ⟨s3, reaches_trans hclr (Reaches.step _ _ _ hstepTest hdrain),
+    by simp only [hs3, drained], ?_, ?_, ?_, ?_⟩
   · simp only [hs3, drained, if_neg (Ne.symm hro), if_pos, hs2, setReg, if_pos, hs1,
       if_neg hoa]
     rw [hout, Nat.zero_add]
+  · simp only [hs3, drained, if_neg (Ne.symm hra), if_neg (Ne.symm hoa), hs2, setReg, hs1,
+      if_pos]
+  · simp only [hs3, drained, if_pos]
+  · intro q hqo hqa hqr
+    simp only [hs3, drained, if_neg hqr, if_neg hqo, hs2, setReg, hs1, if_neg hqa]
 
 end Register
 

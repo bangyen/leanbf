@@ -21,6 +21,7 @@ import Tests.Loop
 import Tests.Minsky
 import Tests.Packing
 import Tests.Parser
+import Tests.Printer
 import Tests.Register
 import Tests.Semantics
 import Tests.Simulate
@@ -29,6 +30,7 @@ import Tests.Trace
 import Tests.Transfer
 import Tests.Undecidable
 import Tests.Universal
+import Tests.WriteFree
 
 /-!
 # Test Suite Aggregator

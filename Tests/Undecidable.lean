@@ -40,6 +40,26 @@ example : ∃ B : Program, ¬ ComputablePred (fun m : Nat =>
     halts B (simState { pc := 0, c1 := 2 ^ m, c2 := 0 })) :=
   brainfuck_halting_undecidable
 
+/-- The universal program computes: it leaves `2 ^ x` in cell `2` for the
+    code's result `x`. -/
+example : ∃ (B : Program), ∀ (c n : Nat),
+    (halts B { State.mkEmpty with input := [Nat.pair c n] } ↔
+      (Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n).Dom) ∧
+    ∀ x ∈ Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n,
+      ∃ t, LeanBF.RunsTo (B, { State.mkEmpty with input := [Nat.pair c n] }) t ∧
+        HaltsWith { pc := 0, c1 := 2 ^ x, c2 := 0 } t ∧ t.output = [] :=
+  universal_brainfuck_input_value
+
+/-- One Brainfuck program reads a code and its argument and writes the code's
+    result, and nothing else. -/
+example : ∃ (B : Program), ∀ (c n : Nat),
+    (halts B { State.mkEmpty with input := [Nat.pair c n] } ↔
+      (Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n).Dom) ∧
+    ∀ x, (∃ t, LeanBF.RunsTo (B, { State.mkEmpty with input := [Nat.pair c n] }) t ∧
+        t.output = [x]) ↔
+      x ∈ Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n :=
+  universal_brainfuck_prints
+
 /-- The universal program again, now from a blank tape with one input. -/
 example : ∃ (B : Program), ∀ (c n : Nat),
     halts B { State.mkEmpty with input := [Nat.pair c n] } ↔

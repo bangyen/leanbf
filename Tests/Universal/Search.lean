@@ -39,10 +39,10 @@ example (c n : Nat) :
       ∃ k, evalnPacked (Nat.pair k (Nat.pair c n)) ≠ 0 :=
   evalnPacked_dom_iff c n
 
-/-- The tail's seven slots, at the addresses the layout claims. -/
+/-- The tail's six slots, at the addresses the layout claims. -/
 example : searchTail 2 3 4 5 7 1 3 = [Instruction.jzdec 4 4 3,
     Instruction.jzdec 5 5 7, Instruction.inc 3 6, Instruction.jzdec 7 1 1,
-    Instruction.jzdec 5 9 8, Instruction.inc 2 7, Instruction.halt] := rfl
+    Instruction.jzdec 5 9 8, Instruction.inc 2 7] := rfl
 
 /-- A failed bound clears up, raises the bound, and returns to the head. -/
 example (p : Program) (out k arg res blk head base : Nat)
@@ -53,14 +53,15 @@ example (p : Program) (out k arg res blk head base : Nat)
       s'.regs k = s.regs k + 1 ∧ ∀ q, q ≠ arg → q ≠ k → s'.regs q = s.regs q :=
   searchTail_retry p out k arg res blk head base hka hkb harb hra hemb s hpc hres hblk
 
-/-- A successful bound halts with the answer, the test's own decrement having
-    decoded it. -/
+/-- A successful bound leaves with the answer, the test's own decrement having
+    decoded it, and disturbs nothing it did not consume. -/
 example (p : Program) (out k arg res blk head base : Nat)
     (hro : res ≠ out) (hra : res ≠ arg) (hoa : out ≠ arg)
     (hemb : EmbeddedAt p base (searchTail out k arg res blk head base))
     (s : State) (x : Nat) (hpc : s.pc = base) (hres : s.regs res = x + 1)
     (hout : s.regs out = 0) :
-    ∃ t, RunsTo p s t ∧ t.pc = base + 6 ∧ t.regs out = x :=
+    ∃ t, Reaches p s t ∧ t.pc = base + 6 ∧ t.regs out = x ∧ t.regs arg = 0 ∧
+      t.regs res = 0 ∧ ∀ q, q ≠ out → q ≠ arg → q ≠ res → t.regs q = s.regs q :=
   searchTail_stop p out k arg res blk head base hro hra hoa hemb s x hpc hres hout
 
 /-- A nonzero result carries the answer one above it. -/

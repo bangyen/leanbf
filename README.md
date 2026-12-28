@@ -41,6 +41,23 @@ This is already true of one fixed program with only its input varying
 (`brainfuck_input_halting_undecidable`). Halting can be confirmed, though: a
 search finds a halting run whenever there is one (`halting_semidecidable`).
 
+**One bit per cell is enough.** The theorems above let a cell hold any number,
+but many interpreters give it 8 bits. The same functions can be computed with
+8-bit cells, or even with one-bit cells, when numbers are read and written in
+unary: `n` is given as `n` `1`s.
+
+```lean
+theorem partrec_iff_byte (f : Nat →. Nat) :
+    Nat.Partrec f ↔ ∃ B : Program, ComputesUnary .byte B f
+
+theorem partrec_iff_bit (f : Nat →. Nat) :
+    Nat.Partrec f ↔ ∃ B : Program, ComputesUnary .bit B f
+```
+
+A single program for each function works with every kind of cell
+(`unary_computes`), and halting is undecidable for all of them
+(`unary_halting_undecidable`).
+
 The proofs contain no `sorry`, and CI checks that every declaration depends
 only on Lean's three standard axioms.
 
@@ -98,6 +115,11 @@ numbered, and one primitive recursive function then runs any program for a
 given number of steps (`runWithin_primrec`). Searching for the number of steps
 at which it halts is partial recursive.
 
+**With small cells** (`unary_computes`), a second compiler turns the same
+two-counter machine into a program whose cells only ever hold `0` or `1`. Each
+counter is a row of `1`s, one on each side of the tape, and the machine's
+position is a flag per instruction.
+
 **Undecidability** follows from the first direction: one Brainfuck program can
 run every partial recursive function, so deciding whether it halts would solve
 the halting problem.
@@ -130,13 +152,14 @@ Brainfuck's informal specification leaves some details open. LeanBF chooses:
 | Brackets | Paired when the program is parsed, so a loop is a tree |
 | Halting | No instructions are left to run |
 
-The computability theorems are about this version of the language, not about
-8-bit cells. `leanbf --wrap` runs a second version that differs only in the
-arithmetic of a cell (`Core.Cells`).
+`Core.Cells` makes the arithmetic of a cell a parameter, which gives versions
+of the language with 8-bit and one-bit cells that differ in nothing else.
+`leanbf --wrap` runs the 8-bit one.
 
 The compiled programs show that a program exists; they are not meant to be run.
 They keep all their data in two numbers built from powers of primes, which are
-far too large in practice.
+far too large in practice, and with small cells each number is also written out
+in unary.
 
 ## Working on the project
 
@@ -165,9 +188,9 @@ The code follows Mathlib's naming conventions. The guard scripts come from
 
 Pull requests are welcome. Some open directions:
 
-- **Computability with 8-bit cells**: whether Brainfuck with wrapping cells
-  computes the same functions. The compiler here keeps a whole counter in one
-  cell, so it would need to spread each counter over many.
+- **Decimal input and output with small cells**: the programs for 8-bit cells
+  read and write numbers in unary. Reading and writing digits would only change
+  the loader and the printer.
 - **Composable idioms**: the idiom theorems describe a program that is only the
   idiom. Restated for an idiom inside a larger program, they could be used to
   verify real programs.

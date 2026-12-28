@@ -24,6 +24,7 @@ not look at how `+` works. `Theory.Cells` proves that `stepWith unbounded` is
 * `Cells`: What `+`, `-` and `,` do to a cell.
 * `Cells.unbounded`: Natural numbers, with `-` leaving `0` at `0`.
 * `Cells.byte`: Bytes, wrapping round at both ends.
+* `Cells.bit`: Single bits, which `+` and `-` both flip.
 * `stepWith`: A single step of the machine, for given cell arithmetic.
 * `RunsToWith`: The reflexive-transitive closure of `stepWith`.
 -/
@@ -51,6 +52,12 @@ def Cells.byte : Cells where
   incr n := (n + 1) % 256
   decr n := (n + 255) % 256
   store n := n % 256
+
+/-- Cells that hold a single bit, which `+` and `-` both flip. -/
+def Cells.bit : Cells where
+  incr n := (n + 1) % 2
+  decr n := (n + 1) % 2
+  store n := n % 2
 
 /-- A single step of the machine with the given cell arithmetic. Clause for
     clause this is `step`, with the arithmetic taken from `cells`. -/

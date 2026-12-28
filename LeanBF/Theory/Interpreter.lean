@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Bangyen Pham
 -/
 import LeanBF.Theory.Encoding
-import LeanBF.Theory.FinState
+import LeanBF.Theory.Runner
 
 /-!
 # Running a Program Is Primitive Recursive
@@ -18,14 +18,18 @@ The program is an argument here, not a parameter fixed in advance, so these
 are statements about an interpreter: one primitive recursive function runs
 every Brainfuck program.
 
+The step is proved for any cell arithmetic that is itself primitive recursive,
+which is all that is asked of it here.
+
 ## Main definitions
 
+* `Cells.IsPrimrec`: Cell arithmetic that is primitive recursive.
 * `finStateEquiv`: A finite state as a tuple of its fields.
 * `stepCons`: One step on a nonempty program, by the command's number.
-* `advance`: One step on a configuration, standing still once halted.
 
 ## Theorems
 
+* `isPrimrec_unbounded`: Arithmetic on unbounded cells is.
 * `int_succ_primrec`: Adding one to an integer is primitive recursive.
 * `int_pred_primrec`: Subtracting one is too.
 * `headD_primrec`: So is reading the front of a list, or `0`.
@@ -48,6 +52,19 @@ every Brainfuck program.
 namespace LeanBF
 
 open Encodable
+
+/-- Cell arithmetic that is primitive recursive. -/
+structure Cells.IsPrimrec (cells : Cells) : Prop where
+  /-- `+` is primitive recursive. -/
+  incr : Primrec cells.incr
+  /-- `-` is primitive recursive. -/
+  decr : Primrec cells.decr
+  /-- So is what `,` stores. -/
+  store : Primrec cells.store
+
+/-- Arithmetic on unbounded cells is primitive recursive. -/
+theorem isPrimrec_unbounded : Cells.unbounded.IsPrimrec :=
+  ⟨Primrec.succ, Primrec.pred, Primrec.id⟩
 
 /-- Adding one to an integer is primitive recursive. Mathlib numbers `n` as
     `2 * n` and `-(n + 1)` as `2 * n + 1`. -/
@@ -154,26 +171,27 @@ theorem ofInput_primrec : Primrec FinState.ofInput :=
 
 /-- One step on a nonempty program. The command is told apart by its number,
     so each branch is a condition on a natural number. -/
-def stepCons (i : Instruction) (rest : Program) (s : FinState) : Program × FinState :=
+def stepCons (cells : Cells) (i : Instruction) (rest : Program) (s : FinState) :
+    Program × FinState :=
   if encode i = 0 then (rest, s.moveRight)
   else if encode i = 1 then (rest, s.moveLeft)
-  else if encode i = 2 then (rest, s.setCell (s.cell + 1))
-  else if encode i = 3 then (rest, s.setCell (s.cell - 1))
+  else if encode i = 2 then (rest, s.setCell (cells.incr s.cell))
+  else if encode i = 3 then (rest, s.setCell (cells.decr s.cell))
   else if encode i = 4 then
-    (rest, { s.setCell (s.input.headD 0) with input := s.input.tail })
+    (rest, { s.setCell (cells.store (s.input.headD 0)) with input := s.input.tail })
   else if encode i = 5 then (rest, { s with output := s.cell :: s.output })
   else if s.cell = 0 then (rest, s)
   else (loopBody i ++ i :: rest, s)
 
 /-- `stepCons` is the machine's step. -/
-theorem step_cons (i : Instruction) (rest : Program) (s : FinState) :
-    FinState.step (i :: rest) s = some (stepCons i rest s) := by
+theorem step_cons (cells : Cells) (i : Instruction) (rest : Program) (s : FinState) :
+    FinState.stepWith cells (i :: rest) s = some (stepCons cells i rest s) := by
   unfold stepCons
   rw [encode_instr]
   cases i with
   | loop body =>
       rw [encodeInstr, if_neg (by omega), if_neg (by omega), if_neg (by omega),
-        if_neg (by omega), if_neg (by omega), if_neg (by omega), FinState.step,
+        if_neg (by omega), if_neg (by omega), if_neg (by omega),
         FinState.stepWith, loopBody]
       by_cases h : s.cell = 0
       · rw [if_pos h, if_pos h]
@@ -182,8 +200,9 @@ theorem step_cons (i : Instruction) (rest : Program) (s : FinState) :
 
 /-- The step on a nonempty program is primitive recursive, with the program
     and the state both arguments. -/
-theorem stepCons_primrec :
-    Primrec fun a : (Instruction × Program) × FinState => stepCons a.1.1 a.1.2 a.2 := by
+theorem stepCons_primrec {cells : Cells} (h : cells.IsPrimrec) :
+    Primrec fun a : (Instruction × Program) × FinState =>
+      stepCons cells a.1.1 a.1.2 a.2 := by
   have hi : Primrec fun a : (Instruction × Program) × FinState => a.1.1 :=
     Primrec.fst.comp Primrec.fst
   have hr : Primrec fun a : (Instruction × Program) × FinState => a.1.2 :=
@@ -208,53 +227,55 @@ theorem stepCons_primrec :
       (headD_primrec.comp hri) (Primrec.list_tail.comp hri) hin hout
   · exact finState_mk_primrec (int_pred_primrec.comp hp) (Primrec.list_tail.comp hl)
       (headD_primrec.comp hl) (Primrec.list_cons.comp hc hri) hin hout
-  · exact finState_mk_primrec hp hl (Primrec.succ.comp hc) hri hin hout
-  · exact finState_mk_primrec hp hl (Primrec.pred.comp hc) hri hin hout
-  · exact finState_mk_primrec hp hl (headD_primrec.comp hin) hri
+  · exact finState_mk_primrec hp hl (h.incr.comp hc) hri hin hout
+  · exact finState_mk_primrec hp hl (h.decr.comp hc) hri hin hout
+  · exact finState_mk_primrec hp hl (h.store.comp (headD_primrec.comp hin)) hri
       (Primrec.list_tail.comp hin) hout
   · exact finState_mk_primrec hp hl hc hri hin (Primrec.list_cons.comp hc hout)
 
 /-- One step of any program from any finite state is primitive recursive. -/
-theorem finStep_primrec : Primrec₂ FinState.step := by
+theorem finStep_primrec {cells : Cells} (hc : cells.IsPrimrec) :
+    Primrec₂ (FinState.stepWith cells) := by
   have h : Primrec₂ fun (c : Program × FinState) (b : Instruction × Program) =>
-      some (stepCons b.1 b.2 c.2) :=
+      some (stepCons cells b.1 b.2 c.2) :=
     Primrec.option_some.comp
-      (stepCons_primrec.comp (Primrec.snd.pair (Primrec.snd.comp Primrec.fst)))
+      ((stepCons_primrec hc).comp (Primrec.snd.pair (Primrec.snd.comp Primrec.fst)))
   refine (Primrec.list_casesOn Primrec.fst (Primrec.const none) h).of_eq fun c => ?_
   rcases c with ⟨p, s⟩
   cases p with
   | nil => rfl
-  | cons i rest => exact (step_cons i rest s).symm
-
-/-- One step on a configuration, leaving a halted one where it is. -/
-def advance (c : Program × FinState) : Program × FinState :=
-  (FinState.step c.1 c.2).getD c
+  | cons i rest => exact (step_cons cells i rest s).symm
 
 /-- The step that stands still once halted is primitive recursive. -/
-theorem advance_primrec : Primrec advance :=
-  Primrec.option_getD.comp (finStep_primrec.comp Primrec.fst Primrec.snd) Primrec.id
+theorem advance_primrec {cells : Cells} (h : cells.IsPrimrec) :
+    Primrec (advanceWith cells) :=
+  Primrec.option_getD.comp ((finStep_primrec h).comp Primrec.fst Primrec.snd) Primrec.id
 
-/-- A bounded run is `advance` iterated, read off if the program is spent. -/
+/-- A bounded run is `advanceWith` iterated, read off if the program is spent. -/
 theorem runWithin_eq_iterate : ∀ (n : Nat) (prog : Program) (s : FinState),
     FinState.runWithin n prog s =
-      if (advance^[n] (prog, s)).1 = [] then some (advance^[n] (prog, s)).2 else none
+      if ((advanceWith .unbounded)^[n] (prog, s)).1 = [] then
+        some ((advanceWith .unbounded)^[n] (prog, s)).2 else none
   | n, [], s => by
-      rw [Function.iterate_fixed (show advance ([], s) = ([], s) from rfl) n, if_pos rfl]
+      rw [Function.iterate_fixed (show advanceWith .unbounded ([], s) = ([], s) from rfl) n,
+        if_pos rfl]
       cases n <;> rfl
   | 0, i :: rest, s => (if_neg (List.cons_ne_nil i rest)).symm
   | n + 1, i :: rest, s => by
-      have hadv : advance (i :: rest, s) = stepCons i rest s := by
-        unfold advance
+      have hadv : advanceWith .unbounded (i :: rest, s) = stepCons .unbounded i rest s := by
+        unfold advanceWith
         rw [step_cons, Option.getD_some]
-      rw [Function.iterate_succ_apply, hadv, FinState.runWithin, step_cons]
+      rw [Function.iterate_succ_apply, hadv, FinState.runWithin, FinState.step, step_cons]
       exact runWithin_eq_iterate n _ _
 
 /-- Running any program from any finite state, for any bound, is one
     primitive recursive function. -/
 theorem runWithin_primrec :
     Primrec fun a : Nat × Program × FinState => FinState.runWithin a.1 a.2.1 a.2.2 := by
-  have hiter : Primrec fun a : Nat × Program × FinState => advance^[a.1] a.2 :=
-    Primrec.nat_iterate Primrec.fst Primrec.snd (advance_primrec.comp Primrec.snd)
+  have hiter : Primrec fun a : Nat × Program × FinState =>
+      (advanceWith .unbounded)^[a.1] a.2 :=
+    Primrec.nat_iterate Primrec.fst Primrec.snd
+      ((advance_primrec isPrimrec_unbounded).comp Primrec.snd)
   exact (Primrec.ite
     (Primrec.eq.comp (Primrec.fst.comp hiter) (Primrec.const []))
     (Primrec.option_some.comp (Primrec.snd.comp hiter))

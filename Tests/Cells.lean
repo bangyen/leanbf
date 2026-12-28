@@ -36,6 +36,10 @@ example (n : Nat) (h : n < 256) : Cells.byte.incr (Cells.byte.decr n) = n := by
   change ((n + 255) % 256 + 1) % 256 = n
   omega
 
+/-- A bit is flipped by `+` and `-` alike. -/
+example : Cells.bit.incr = Cells.bit.decr := rfl
+example : (runRounds .bit 10 1 (parse "-.+.") (FinState.ofInput [])).1 = [1, 0] := by decide
+
 /-- `-` at `0` is where the two differ first. -/
 example : (runRounds .byte 10 1 (parse "-.") (FinState.ofInput [])).1 = [255] := by decide
 example : (runRounds .unbounded 10 1 (parse "-.") (FinState.ofInput [])).1 = [0] := by decide

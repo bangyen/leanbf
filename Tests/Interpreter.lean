@@ -35,7 +35,7 @@ example (p q : Program) (h : encodeProg p = encodeProg q) : p = q := by
   rw [← decodeProg_encodeProg p, h, decodeProg_encodeProg]
 
 /-- One primitive recursive function takes a step of any program. -/
-example : Primrec₂ FinState.step := finStep_primrec
+example : Primrec₂ FinState.step := finStep_primrec isPrimrec_unbounded
 
 /-- One primitive recursive function runs any program for any bound. -/
 example : Primrec fun a : Nat × Program × FinState => FinState.runWithin a.1 a.2.1 a.2.2 :=

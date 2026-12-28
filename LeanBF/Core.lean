@@ -13,6 +13,7 @@ import LeanBF.Core.Register
 import LeanBF.Core.Runner
 import LeanBF.Core.Semantics
 import LeanBF.Core.State
+import LeanBF.Core.UnaryCompiler
 
 /-!
 # Core Aggregator

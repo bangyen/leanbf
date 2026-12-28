@@ -48,9 +48,9 @@ cell operations are total: `modifyCell`, `incVal`, `decVal`, `incPtr`,
 `Cells` is what `+`, `-` and `,` do to a cell, and `stepWith` is the semantics
 with that as a parameter. `Cells.unbounded` gives back `step`, which
 `Theory.Cells` proves, and `Cells.byte` wraps round at both ends, as many
-programs in circulation expect. The computability theorems are about `step`;
-only the finite machine and the run loop are generic, since nothing in them
-depends on what `+` does.
+programs in circulation expect. `Cells.bit` holds a single bit. Most of the
+theorems are about `step`. The finite machine, the run loop and the results
+under [Small cells](#small-cells) hold for other cells too.
 
 ### The Finite State (`LeanBF.Core.FinState`)
 
@@ -118,6 +118,15 @@ window matched.
 The compiled blocks and the full dispatch loop are exercised in `Tests` with
 kernel `decide` reductions on small Minsky programs (`inc1`, `inc2`,
 `jzdec1`, `jzdec2`, `halt`) run to their halting state.
+
+### The Bit Compiler (`LeanBF.Core.UnaryCompiler`)
+
+A second compiler for the same machines, whose programs keep every cell at `0`
+or `1`. A counter is a row of `1`s running outwards from the control cells, one
+on each side, so no counter has to fit in a cell. The program counter is a flag
+per instruction, with a second set of flags for the next one, so a pass over
+the main loop takes exactly one step. `Unary.program` adds a loader and a
+printer in unary. `Cells.HoldsBit` is all it needs of a cell.
 
 ### Parser (`LeanBF.Core.Parser`)
 
@@ -531,6 +540,29 @@ so a few small values already need a counter beyond any feasible simulation.
   `brainfuck_computes`, a program that reads `n` and writes `[x]` exactly
   when `f n` is `x`.
 
+### Small cells
+
+`Theory/Unary` proves the same result for cells that may hold only a bit. It
+starts from the same two-counter machine, `Register.minsky_computes`, and uses
+the compiler in `Core.UnaryCompiler`.
+
+- `Theory/BigStep.lean`: `BigStep` describes a run by the shape of the program
+  instead of command by command, for any cells, and has the same runs
+  (`bigStep_iff_runsToWith`).
+- `Theory/Unary/Tape.lean`: every block starts and ends on cell `0`, so `Home`
+  describes it by what it does to the tape. `tapeOf` is the control cells with
+  a row of `1`s on each side.
+- `Theory/Unary/Machine.lean`: one pass over the loop is one step
+  (`home_pass`). Halting carries over both ways, by `home_loop` and
+  `runsTo_of_loop`.
+- `Theory/Unary/InputOutput.lean`: the loader makes `2 ^ n` from `n` `1`s, and
+  the printer writes `x` `1`s from `2 ^ x`.
+- `Theory/EvalWith.lean`: the converse search, for any primitive recursive cell
+  arithmetic (`evalWith_partrec`).
+- `Theory/Unary/Computes.lean`: `unary_computes` gives one program for all cells
+  at once. `partrec_iff_byte` and `partrec_iff_bit` are the two-way results, and
+  `unary_halting_undecidable` is undecidability.
+
 ## Example Programs
 
 `LeanBF/Examples` holds example programs, split by what they are written in.
@@ -591,12 +623,13 @@ being about the compiler rather than about that construction.
 ## Project Structure
 
 - `LeanBF/Core`: Definitions (Instruction, State, Cells, FinState, Semantics,
-  Minsky, Register, Compiler, Parser, Runner).
+  Minsky, Register, Compiler, UnaryCompiler, Parser, Runner).
 - `LeanBF/Theory`: Theorems. The completeness half — tape algebra, semantics,
   determinism, loop machinery, invariance, the dispatch simulation — the
   undecidability half, in `Trace`, `Embed`, `Transfer`, `Arith`, `Godel`,
   `Universal`, `Packing`, `Loader`, `Printer`, `WriteFree` and
-  `Undecidable`, and `Idioms`, which states the hand-written Brainfuck loops
+  `Undecidable`, small cells, in `BigStep`, `Unary` and `EvalWith`, and
+  `Idioms`, which states the hand-written Brainfuck loops
   directly.
 - `LeanBF/Examples`: Example programs, split into `Brainfuck` (programs
   written in Brainfuck) and `Minsky` (two-counter machines that exercise the

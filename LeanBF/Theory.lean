@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Bangyen Pham
 -/
 import LeanBF.Theory.Arith
+import LeanBF.Theory.BigStep
 import LeanBF.Theory.BodyLoop
 import LeanBF.Theory.Cells
 import LeanBF.Theory.Completeness
@@ -13,6 +14,7 @@ import LeanBF.Theory.Displacement
 import LeanBF.Theory.Embed
 import LeanBF.Theory.Encoding
 import LeanBF.Theory.Equivalence
+import LeanBF.Theory.EvalWith
 import LeanBF.Theory.FinState
 import LeanBF.Theory.Godel
 import LeanBF.Theory.Idioms
@@ -30,6 +32,7 @@ import LeanBF.Theory.Simulation
 import LeanBF.Theory.State
 import LeanBF.Theory.Trace
 import LeanBF.Theory.Transfer
+import LeanBF.Theory.Unary
 import LeanBF.Theory.Undecidable
 import LeanBF.Theory.Universal
 import LeanBF.Theory.WriteFree

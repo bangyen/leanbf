@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Bangyen Pham
 -/
 import Tests.Arith
+import Tests.BigStep
 import Tests.BodyLoop
 import Tests.Cells
 import Tests.Compiler
@@ -13,6 +14,7 @@ import Tests.Converse
 import Tests.Determinism
 import Tests.Displacement
 import Tests.Equivalence
+import Tests.EvalWith
 import Tests.Examples
 import Tests.FinState
 import Tests.Godel
@@ -33,6 +35,7 @@ import Tests.Simulate
 import Tests.State
 import Tests.Trace
 import Tests.Transfer
+import Tests.Unary
 import Tests.Undecidable
 import Tests.Universal
 import Tests.WriteFree

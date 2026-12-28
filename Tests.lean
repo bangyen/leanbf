@@ -12,6 +12,7 @@ import Tests.Compiler
 import Tests.Completeness
 import Tests.Computability
 import Tests.Converse
+import Tests.Decimal
 import Tests.Determinism
 import Tests.Displacement
 import Tests.Equivalence
@@ -31,6 +32,7 @@ import Tests.Parser
 import Tests.Printer
 import Tests.Register
 import Tests.Ring
+import Tests.Row
 import Tests.Runner
 import Tests.Semantics
 import Tests.Simulate

@@ -10,6 +10,7 @@ import LeanBF.Theory.BodyLoop
 import LeanBF.Theory.Cells
 import LeanBF.Theory.Completeness
 import LeanBF.Theory.Computability
+import LeanBF.Theory.Decimal
 import LeanBF.Theory.Determinism
 import LeanBF.Theory.Displacement
 import LeanBF.Theory.Embed
@@ -26,7 +27,10 @@ import LeanBF.Theory.Loader
 import LeanBF.Theory.Loop
 import LeanBF.Theory.Packing
 import LeanBF.Theory.Printer
+import LeanBF.Theory.ReadDecimal
+import LeanBF.Theory.Render
 import LeanBF.Theory.Ring
+import LeanBF.Theory.Row
 import LeanBF.Theory.Runner
 import LeanBF.Theory.Semantics
 import LeanBF.Theory.Simulate

@@ -159,6 +159,15 @@ Searching for a halting step and for a repetition at the same time always ends.
 - **An adder** (`adder_runs`, `adder_runs_byte`): `,>,[-<+>]<.` writes the sum of
   its two inputs, or the sum modulo 256 with 8-bit cells. The proof joins the
   theorems about its parts.
+- **A multiplier** (`multiplier_runs`, `multiplier_runs_byte`): the same for the
+  product, with one counting loop inside another.
+- **A decimal calculator** (`calculator_runs`, `calculator_runs_byte`): reads two
+  numbers as text, a line each, and writes their sum as text. Any size of number
+  works with unbounded cells, and sums up to 255 with 8-bit cells.
+  `bigStep_readDecimal` and `bigStep_printDecimal` are its reader and printer,
+  ready to use in other programs.
+- **Programs as source** (`parse_sourceOf`): `sourceOf` writes any program as
+  Brainfuck source, and parsing that gives the program back.
 - **`cat`** (`catRuns`, `cat_halts`): `,[.,]` always halts, and copies its input
   up to the first `0`, whatever the input.
 - **Hello World**: the kernel checks that it prints exactly `Hello World!` and
@@ -212,11 +221,11 @@ The code follows Mathlib's naming conventions. The guard scripts come from
 
 Pull requests are welcome. Some open directions:
 
-- **Decimal input and output with small cells**: the programs for 8-bit cells
-  read and write numbers in unary. Reading and writing digits would only change
-  the loader and the printer.
-- **More verified programs**: `Theory.Blocks` gives the parts to build them from.
-  Multiplication, or writing a number in decimal, would be a natural next one.
+- **Decimal input and output with small cells**: the programs that compute every
+  function with 8-bit cells read and write numbers in unary. `Theory.Decimal`
+  handles one cell's worth; those numbers are spread over many cells.
+- **More verified programs**: `Theory.Blocks`, `Theory.Row` and the decimal reader
+  and printer give the parts to build them from.
 
 ## Citation
 

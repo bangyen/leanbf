@@ -4,8 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Bangyen Pham
 -/
 import LeanBF.Examples.Brainfuck.Adder
+import LeanBF.Examples.Brainfuck.Calculator
 import LeanBF.Examples.Brainfuck.Cat
 import LeanBF.Examples.Brainfuck.HelloWorld
+import LeanBF.Examples.Brainfuck.Multiplier
 
 /-!
 # Brainfuck Examples Aggregator

@@ -291,6 +291,16 @@ project convention that `Core` files contain only definitions.
   larger program. Each is a `BigStep` from any tape and position, for any cells
   that count down to zero (`Cells.CountsDown`), and `bigStep_append` joins them.
   `bigStep_countLoop` is the rule for a new loop that counts down.
+- `Theory/Row.lean`: the same blocks on a row of cells written as a list, so a
+  step changes one entry of the list. `Cells.ExactTo bound` says that arithmetic
+  is exact up to `bound`, which is `255` for bytes. `row_shift` moves the start
+  of the row, for programs that work their way along the tape.
+- `Theory/Decimal.lean`, `ReadDecimal.lean`: `printDecimal` and `readDecimal`,
+  which write and read the current cell as digits. `decimalText` is Lean's own
+  `toString`, so the statements do not depend on a digit function made up here.
+- `Theory/Render.lean`: `render` and `sourceOf`, the inverse of the parser. Check
+  a long source in pieces with `parse_of_toList` and `render_append`: the kernel
+  is slow to unpack a long string, and much faster on several short ones.
 - `Theory/Idioms.lean`: the loops a Brainfuck programmer writes, stated on
   the literal instruction lists rather than on compiler output. Everything
   else in this layer reasons about loops `Core.Compiler` emitted, laid out
@@ -618,6 +628,8 @@ the echo, the early stop, and the two-step run on empty input.
 `Brainfuck/Adder` is `,>,[-<+>]<.`, proved from the blocks in `Theory.Blocks`.
 `bigStep_adder` holds for any cells, `adder_runs` gives the sum with unbounded
 cells, and `adder_runs_byte` gives the sum modulo 256 with bytes.
+`Brainfuck/Multiplier` does the same for the product, and `Brainfuck/Calculator`
+joins the decimal reader and printer into a program that adds two lines of text.
 
 `Brainfuck/HelloWorld` is the classic
 `++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.`

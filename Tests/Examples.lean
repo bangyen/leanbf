@@ -32,6 +32,18 @@ example : ∃ t, RunsToWith .byte (adder, { State.mkEmpty with input := [200, 10
     t.output = [44] :=
   adder_runs_byte 200 100
 
+/-- `20 * 15` wraps round to `44` with bytes. -/
+example : ∃ t, RunsToWith .byte (multiplier, { State.mkEmpty with input := [20, 15] }) t ∧
+    t.output = [44] :=
+  multiplier_runs_byte 20 15
+
+/-- The calculator turns the text `12`, `34` into the text `46`. -/
+example : ∃ t, RunsTo (parse calculatorSource,
+    { State.mkEmpty with input := decimalText 12 ++ 10 :: decimalText 34 }) t ∧
+      t.output.reverse = decimalText 46 := by
+  rw [parse_calculator]
+  exact calculator_runs 12 34
+
 example (input : List Nat) : RunsTo (cat, catState input) (catFinal input) :=
   catRuns input
 

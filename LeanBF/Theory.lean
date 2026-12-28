@@ -20,7 +20,6 @@ import LeanBF.Theory.Equivalence
 import LeanBF.Theory.EvalWith
 import LeanBF.Theory.FinState
 import LeanBF.Theory.FiveCells
-import LeanBF.Theory.FourCells
 import LeanBF.Theory.Godel
 import LeanBF.Theory.Idioms
 import LeanBF.Theory.IfZeroElse
@@ -41,6 +40,7 @@ import LeanBF.Theory.Semantics
 import LeanBF.Theory.Simulate
 import LeanBF.Theory.Simulation
 import LeanBF.Theory.State
+import LeanBF.Theory.ThreeCells
 import LeanBF.Theory.Trace
 import LeanBF.Theory.Transfer
 import LeanBF.Theory.Unary

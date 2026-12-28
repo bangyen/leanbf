@@ -94,12 +94,12 @@ theorem ring_halting_decidable_byte :
 
 So for 8-bit Brainfuck it is the unbounded tape that makes halting undecidable.
 
-**With unbounded cells, four of them are enough.** Bound the tape instead of the
-cells and nothing is lost: a tape of four cells, or any fixed length above that,
+**With unbounded cells, three of them are enough.** Bound the tape instead of the
+cells and nothing is lost: a tape of three cells, or any fixed length above that,
 still computes exactly the partial recursive functions.
 
 ```lean
-theorem partrec_iff_ring {size : Nat} (hsize : 4 ≤ size) (f : Nat →. Nat) :
+theorem partrec_iff_ring {size : Nat} (hsize : 3 ≤ size) (f : Nat →. Nat) :
     Nat.Partrec f ↔ ∃ B : Program, RingComputesFun size B f
 ```
 
@@ -188,14 +188,16 @@ one to `s`, or counts it modulo 13. The machine does the rest: it is called once
 per digit read, to multiply by ten, and once per digit written, to put the next
 digit where the remainder modulo 13 shows it.
 
-**Four cells** (`ring_computes`). The registers are packed into one number as
+**Three cells** (`ring_computes`). The registers are packed into one number as
 powers of primes, and the program counter is packed in with them. The remainder
 of that number says which instruction is next and which registers are empty, so
-one step is a division and then a multiplication (`Core.PackedCompiler`). That
-takes the number, a quotient, the next number and one flag. Every loop ends
-where it started, so how far the pointer goes can be read off the program
-(`disp`). By the same argument, a program that computes everything with bytes
-must have a loop that moves (`disp_eq_none`).
+one step is a division and then a multiplication. Doing that with no cell for a
+flag is [Ørjan Johansen's method](https://esolangs.org/wiki/Collatz_function):
+at every depth, work out the answer as if this were the right remainder, and
+undo it if it was not (`Core.PackedCompiler`). Every loop ends where it started,
+so how far the pointer goes can be read off the program (`disp`). By the same
+argument, a program that computes everything with bytes must have a loop that
+moves (`disp_eq_none`).
 
 **Decidability on a finite tape** (`ring_halting_decidable`): only finitely many
 configurations can be reached, so a run that never halts must repeat one.
@@ -280,7 +282,7 @@ Pull requests are welcome. Some open directions:
 
 - **Faster programs**: the compiled programs are for proving, not running. They
   hold `2 ^ n` to work on `n`, so even small inputs take far too long.
-- **Fewer cells**: four unbounded cells are enough. Whether three would do is not
+- **Fewer cells**: three unbounded cells are enough. Whether two would do is not
   settled here.
 - **More verified programs**: `Theory.Blocks`, `Theory.Row` and the decimal reader
   and printer give the parts to build them from.

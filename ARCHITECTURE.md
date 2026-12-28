@@ -128,13 +128,14 @@ loop per instruction, so finding an instruction needs no flags. The results in
 `Theory.Undecidable` use this one; `Core.Compiler` is the one that
 `turingCompleteness_proof` is about.
 
-### The Four-Cell Compiler (`LeanBF.Core.PackedCompiler`)
+### The Three-Cell Compiler (`LeanBF.Core.PackedCompiler`)
 
 This one starts from a register machine. All the registers and the program
 counter are one number, and each remainder modulo a fixed product has its own
-case, as in Conway's generalized Collatz functions. The cases are found the way
-`Small.dispatch` finds an instruction. The programs are large: there is a case
-for every instruction and every combination of remainders.
+case, as in Conway's generalized Collatz functions. The way the cases are found
+is Ørjan Johansen's: every depth works out its case in advance and undoes it if
+there is more to count. The programs are large: there is a case for every
+instruction and every combination of remainders.
 
 ### The Bit Compiler (`LeanBF.Core.UnaryCompiler`)
 
@@ -564,8 +565,8 @@ so a few small values already need a counter beyond any feasible simulation.
   (`small_runs`, `small_halts_iff`) and stays in five cells (`frame_compile`).
   Its proofs use the blocks of `Theory/Unary/Tape.lean`, where every block starts
   and ends on cell `0`.
-- `Theory/FourCells.lean`: `Core.PackedCompiler` follows a register machine both
-  ways, with a loader and a printer, in four cells (`packed_computes`). Several
+- `Theory/ThreeCells.lean`: `Core.PackedCompiler` follows a register machine both
+  ways, with a loader and a printer, in three cells (`packed_computes`). Several
   passes can make up one step, and `Split` is the invariant that holds between
   them. It skips the two-counter machine altogether.
 - `Theory/Undecidable.lean`: `universal_minsky` first — one two-counter
@@ -649,8 +650,8 @@ on an unbounded tape.
   all end where they start, so such a program does the same on a ring
   (`ring_agrees_of_frame`), and with bounded cells its halting is decidable
   (`balanced_halting_decidable`).
-- `Theory/Ring/Computes.lean`: the programs of `Theory/FourCells` stay in cells
-  `0` to `3` and always return the pointer. So four unbounded cells compute
+- `Theory/Ring/Computes.lean`: the programs of `Theory/ThreeCells` stay in cells
+  `0` to `2` and always return the pointer. So three unbounded cells compute
   exactly the partial recursive functions (`partrec_iff_ring`), and halting is
   undecidable for them.
 

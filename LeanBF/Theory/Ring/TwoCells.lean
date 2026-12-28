@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Bangyen Pham
 -/
 import LeanBF.Theory.Ring.TwoCells.Bound
+import LeanBF.Theory.Ring.TwoCells.Decidable
 import LeanBF.Theory.Ring.TwoCells.Run
 import LeanBF.Theory.Ring.TwoCells.Tame
 

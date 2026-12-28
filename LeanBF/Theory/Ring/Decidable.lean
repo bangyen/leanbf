@@ -36,6 +36,8 @@ but no command reads it.
 * `erase_advance`: A step does not depend on the output.
 * `erase_iterate_add`: Runs that agree go on agreeing.
 * `not_halted_of_repeats`: A run that repeats never halts.
+* `repeats_of_fits`: A run that never halts repeats, if it has finitely many states.
+* `fits_blank`: A blank ring fits.
 * `exists_repeats`: A run that never halts repeats.
 * `rePred_exists`: Searching for a number that passes a test.
 * `ring_halting_decidable`: Halting is decidable on a ring.
@@ -156,37 +158,52 @@ theorem not_halted_of_repeats {c : Program × RingState} {i d : Nat} (h : Repeat
     (Nat.le_mul_of_pos_right n (Nat.succ_pos d)).trans (Nat.le_add_left _ i)
   exact h.1 ((congrArg Prod.fst (hround n)).trans (ring_iterate_halted cells hle c hn))
 
-/-- With bounded cells, a run that never halts repeats. -/
-theorem exists_repeats {bound : Nat} (hc : cells.BoundedBy bound) (p : Program) (size : Nat)
-    (l : List Nat) (h : ∀ n, ((advance cells)^[n] (p, blank size l)).1 ≠ []) :
+/-- A run that never halts repeats, if all its states are among finitely many. -/
+theorem repeats_of_fits {bound : Nat} {p : Program} {size : Nat} {l : List Nat}
+    (h : ∀ n, ((advance cells)^[n] (p, blank size l)).1 ≠ [])
+    (hfits : ∀ n, ((advance cells)^[n] (p, blank size l)).2.Fits bound size l) :
     ∃ i d, Repeats cells (p, blank size l) i d := by
   rcases exists_finite_codes p with ⟨S, hS, hp, hclosed⟩
-  -- Every configuration of the run is one of finitely many.
-  have hinv : ∀ n, ((advance cells)^[n] (p, blank size l)).1 ∈ S ∧
-      ((advance cells)^[n] (p, blank size l)).2.Fits bound size l := by
+  have hcode : ∀ n, ((advance cells)^[n] (p, blank size l)).1 ∈ S := by
     intro n
     induction n with
-    | zero =>
-        refine ⟨hp, Nat.zero_le _, List.length_replicate, fun x hx => ?_, List.suffix_refl l⟩
-        rw [List.eq_of_mem_replicate hx]
-        exact hc.pos
+    | zero => exact hp
     | succ n ih =>
         rw [Function.iterate_succ_apply']
         generalize (advance cells)^[n] (p, blank size l) = c at ih ⊢
         unfold advance
         cases hstep : stepWith cells c.1 c.2 with
         | none => exact ih
-        | some c' =>
-            exact ⟨hclosed _ ih.1 _ (codeStep_of_stepWith hstep), fits_stepWith hc ih.2 hstep⟩
+        | some c' => exact hclosed _ ih _ (codeStep_of_stepWith hstep)
   have hmem : ∀ n, erase ((advance cells)^[n] (p, blank size l)) ∈
       S ×ˢ {s : RingState | s.Fits bound size l ∧ s.output = []} := fun n =>
-    ⟨(hinv n).1, ⟨(hinv n).2.ptr_le, (hinv n).2.length_eq, (hinv n).2.cell_lt,
-      (hinv n).2.suffix⟩, rfl⟩
+    ⟨hcode n, ⟨(hfits n).ptr_le, (hfits n).length_eq, (hfits n).cell_lt, (hfits n).suffix⟩, rfl⟩
   rcases (hS.prod (finite_fits bound size l)).exists_lt_map_eq_of_forall_mem hmem with
     ⟨i, j, hij, heq⟩
   refine ⟨i, j - i - 1, h i, ?_⟩
   rw [show i + (j - i - 1 + 1) = j by omega]
   exact heq
+
+/-- A blank ring fits. -/
+theorem fits_blank {bound : Nat} (hb : 0 < bound) (size : Nat) (l : List Nat) :
+    (blank size l).Fits bound size l :=
+  ⟨Nat.zero_le _, List.length_replicate, fun x hx => by
+    rw [List.eq_of_mem_replicate hx]; exact hb, List.suffix_refl l⟩
+
+/-- With bounded cells, a run that never halts repeats. -/
+theorem exists_repeats {bound : Nat} (hc : cells.BoundedBy bound) (p : Program) (size : Nat)
+    (l : List Nat) (h : ∀ n, ((advance cells)^[n] (p, blank size l)).1 ≠ []) :
+    ∃ i d, Repeats cells (p, blank size l) i d := by
+  refine repeats_of_fits (bound := bound) h fun n => ?_
+  induction n with
+  | zero => exact fits_blank hc.pos size l
+  | succ n ih =>
+      rw [Function.iterate_succ_apply']
+      generalize (advance cells)^[n] (p, blank size l) = c at ih ⊢
+      unfold advance
+      cases hstep : stepWith cells c.1 c.2 with
+      | none => exact ih
+      | some c' => exact fits_stepWith hc ih hstep
 
 /-- Whether some number passes a primitive recursive test can be searched
     for. -/

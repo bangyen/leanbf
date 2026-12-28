@@ -43,6 +43,8 @@ compiled program leaves.
 * `runsTo_doubleLoop`: The double loop adds twice its cell to the scratch.
 * `runsTo_returnLoop`: The return loop moves the scratch to the accumulator.
 * `runsTo_powerLoop`: The outer loop multiplies by a power of two.
+* `runsTo_loadStart`: The loader up to its loop.
+* `runsTo_loadEnd`: The loader after its loop.
 * `runsTo_loadPower`: The loader reaches the simulating state for `2 ^ m`.
 * `halts_iff_exists_runsTo`: Halting is having a halting run.
 * `halts_append_iff`: A prefix that halts can be dropped from a halting
@@ -157,33 +159,41 @@ theorem runsTo_powerLoop (s : State) (a c : Nat) :
     rw [show (0 + (0 + 2 * a)) * 2 ^ c = a * 2 ^ (c + 1) by ring] at hrest
     exact RunsTo.step _ _ _ _ _ rfl (RunsTo_append powerLoop _ _ hbody hrest)
 
+/-- The start of the loader: the running flag set, `1` in the accumulator and
+    the input in the countdown. -/
+theorem runsTo_loadStart (m : Nat) :
+    RunsTo ([.inc_val, .inc_ptr, .inc_ptr, .inc_val, .inc_ptr, .inc_ptr, .read],
+    { State.mkEmpty with input := [m] }) (workState flagState 4 1 0 m) := by
+  have heq : runSeq [.inc_val, .inc_ptr, .inc_ptr, .inc_val, .inc_ptr, .inc_ptr, .read]
+      { State.mkEmpty with input := [m] } = workState flagState 4 1 0 m := by
+    refine State.ext rfl (funext fun i => ?_) rfl rfl
+    simp only [runSeq, stepOne, State.incVal, State.modifyCell, State.incPtr,
+      State.mkEmpty, workState, flagState, simState]
+    split_ifs <;> first | rfl | omega
+  rw [← heq]
+  exact runsTo_of_loopFree _ _ (by simp only [LoopFree, ne_eq, reduceCtorEq,
+    not_false_eq_true, implies_true, and_self])
+
+/-- The end of the loader: back to cell `0`. -/
+theorem runsTo_loadEnd (m : Nat) :
+    RunsTo ([.dec_ptr, .dec_ptr, .dec_ptr, .dec_ptr],
+    workState flagState 4 (1 * 2 ^ m) 0 0) (simState { pc := 0, c1 := 2 ^ m, c2 := 0 }) := by
+  have heq : runSeq [.dec_ptr, .dec_ptr, .dec_ptr, .dec_ptr]
+      (workState flagState 4 (1 * 2 ^ m) 0 0) = simState { pc := 0, c1 := 2 ^ m, c2 := 0 } := by
+    refine State.ext rfl (funext fun i => ?_) rfl rfl
+    simp only [runSeq, stepOne, State.decPtr, workState, flagState, simState, Nat.one_mul]
+    split_ifs <;> first | rfl | omega
+  rw [← heq]
+  exact runsTo_of_loopFree _ _ (by simp only [LoopFree, ne_eq, reduceCtorEq,
+    not_false_eq_true, implies_true, and_self])
+
 /-- From a blank tape with input `m`, the loader halts in exactly the state
     simulating a Minsky machine about to start on `(2 ^ m, 0)`. -/
 theorem runsTo_loadPower (m : Nat) :
     RunsTo (loadPower, { State.mkEmpty with input := [m] })
-      (simState { pc := 0, c1 := 2 ^ m, c2 := 0 }) := by
-  have hread : RunsTo ([.inc_val, .inc_ptr, .inc_ptr, .inc_val, .inc_ptr, .inc_ptr, .read],
-      { State.mkEmpty with input := [m] }) (workState flagState 4 1 0 m) := by
-    have heq : runSeq [.inc_val, .inc_ptr, .inc_ptr, .inc_val, .inc_ptr, .inc_ptr, .read]
-        { State.mkEmpty with input := [m] } = workState flagState 4 1 0 m := by
-      refine State.ext rfl (funext fun i => ?_) rfl rfl
-      simp only [runSeq, stepOne, State.incVal, State.modifyCell, State.incPtr,
-        State.mkEmpty, workState, flagState, simState]
-      split_ifs <;> first | rfl | omega
-    rw [← heq]
-    exact runsTo_of_loopFree _ _ (by simp only [LoopFree, ne_eq, reduceCtorEq,
-      not_false_eq_true, implies_true, and_self])
-  have hback : RunsTo ([.dec_ptr, .dec_ptr, .dec_ptr, .dec_ptr],
-      workState flagState 4 (1 * 2 ^ m) 0 0) (simState { pc := 0, c1 := 2 ^ m, c2 := 0 }) := by
-    have heq : runSeq [.dec_ptr, .dec_ptr, .dec_ptr, .dec_ptr]
-        (workState flagState 4 (1 * 2 ^ m) 0 0) = simState { pc := 0, c1 := 2 ^ m, c2 := 0 } := by
-      refine State.ext rfl (funext fun i => ?_) rfl rfl
-      simp only [runSeq, stepOne, State.decPtr, workState, flagState, simState, Nat.one_mul]
-      split_ifs <;> first | rfl | omega
-    rw [← heq]
-    exact runsTo_of_loopFree _ _ (by simp only [LoopFree, ne_eq, reduceCtorEq,
-      not_false_eq_true, implies_true, and_self])
-  exact RunsTo_append _ _ _ (RunsTo_append _ _ _ hread (runsTo_powerLoop flagState 1 m)) hback
+      (simState { pc := 0, c1 := 2 ^ m, c2 := 0 }) :=
+  RunsTo_append _ _ _ (RunsTo_append _ _ _ (runsTo_loadStart m) (runsTo_powerLoop flagState 1 m))
+    (runsTo_loadEnd m)
 
 /-- Halting within some bound is having a halting run. -/
 theorem halts_iff_exists_runsTo (P : Program) (s : State) :

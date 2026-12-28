@@ -212,6 +212,12 @@ project convention that `Core` files contain only definitions.
   leaving it free gives halting over all programs as recursively enumerable
   and, by specializing to the program of
   `brainfuck_input_halting_undecidable`, not decidable.
+- `Theory/Rice.lean`: `exists_computable_compiler` turns codes into programs by an
+  algorithm, and Mathlib's Rice's theorem then applies to programs
+  (`brainfuck_rice`). `progFun` is the function a program computes.
+- `Theory/Recursion.lean`: the other direction, `exists_computable_decompiler`,
+  and with it the recursion theorem (`brainfuck_fixed_point`) and a program that
+  writes its own number (`exists_quine`).
 - `Theory/Displacement.lean`: syntactic pointer bounds. `disp` returns a
   program's `(net, lo, hi)` pointer offsets, or `none` for a loop whose body
   has non-zero net displacement, since such a loop moves further on every

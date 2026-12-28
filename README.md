@@ -41,6 +41,21 @@ This is already true of one fixed program with only its input varying
 (`brainfuck_input_halting_undecidable`). Halting can be confirmed, though: a
 search finds a halting run whenever there is one (`halting_semidecidable`).
 
+**So is every non-trivial question about what a program computes.** This is
+Rice's theorem, for Brainfuck. If an algorithm decides from a program `B` whether its
+function `progFun B` has some property, then either all partial recursive
+functions have it or none do.
+
+```lean
+theorem brainfuck_rice (C : Set (Nat →. Nat))
+    (h : ComputablePred fun B : Program => progFun B ∈ C) {f g : Nat →. Nat}
+    (hf : Nat.Partrec f) (hg : Nat.Partrec g) (hfC : f ∈ C) : g ∈ C
+```
+
+In particular, no algorithm tells whether two programs compute the same function
+(`equivalence_undecidable`). There is also a program that writes its own code
+number (`exists_quine`), by the recursion theorem (`brainfuck_fixed_point`).
+
 **One bit per cell is enough.** The theorems above let a cell hold any number,
 but many interpreters give it 8 bits. The same functions can be computed with
 8-bit cells, reading and writing ordinary decimal numbers.
@@ -161,6 +176,11 @@ position is a flag per instruction.
 **Undecidability** follows from the first direction: one Brainfuck program can
 run every partial recursive function, so deciding whether it halts would solve
 the halting problem.
+
+**Rice's theorem** (`exists_computable_compiler`). For this the program has to be
+found by an algorithm, from a code for the function. One fixed program runs every
+code, so the algorithm only has to put the right code number `c` in front of it,
+which it does with `c` copies of a loop that doubles a cell.
 
 **Decimal numbers with small cells** (`decimal_computes`). The compiled machine
 works on `2 ^ s`. From outside, the program only doubles that number, which adds

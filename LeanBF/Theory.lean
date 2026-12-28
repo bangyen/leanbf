@@ -29,7 +29,9 @@ import LeanBF.Theory.Loop
 import LeanBF.Theory.Packing
 import LeanBF.Theory.Printer
 import LeanBF.Theory.ReadDecimal
+import LeanBF.Theory.Recursion
 import LeanBF.Theory.Render
+import LeanBF.Theory.Rice
 import LeanBF.Theory.Ring
 import LeanBF.Theory.Row
 import LeanBF.Theory.Runner

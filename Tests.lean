@@ -31,6 +31,7 @@ import Tests.Packing
 import Tests.Parser
 import Tests.Printer
 import Tests.Register
+import Tests.Rice
 import Tests.Ring
 import Tests.Row
 import Tests.Runner

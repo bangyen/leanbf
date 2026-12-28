@@ -20,6 +20,7 @@ import Tests.EvalWith
 import Tests.Examples
 import Tests.FinState
 import Tests.FiveCells
+import Tests.FourCells
 import Tests.Godel
 import Tests.Idioms
 import Tests.IfZeroElse

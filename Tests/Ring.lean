@@ -85,12 +85,12 @@ example (p : Program) (l : List Nat) (t : State)
   ring_of_runsToWith h
 
 /-- `+[]` is back where it was after one step, so it never halts. -/
-example : ¬ ∃ t, RingRunsTo .byte (parse "+[]", blank 5 []) t := by
+example : ¬ ∃ t, RingRunsTo .byte (parse "+[]", blank 4 []) t := by
   rw [exists_ringRunsTo_iff, not_exists]
   exact not_halted_of_repeats (i := 1) (d := 0) ⟨by decide, by decide⟩
 
 /-- So does a program whose output grows for ever. -/
-example : ¬ ∃ t, RingRunsTo .bit (parse "+[.]", blank 5 []) t := by
+example : ¬ ∃ t, RingRunsTo .bit (parse "+[.]", blank 4 []) t := by
   rw [exists_ringRunsTo_iff, not_exists]
   exact not_halted_of_repeats (i := 1) (d := 1) ⟨by decide, by decide⟩
 
@@ -102,15 +102,15 @@ example : (∃ B : Program, ¬ ComputablePred fun n : Nat =>
       ∃ t, RingRunsTo .byte (c.1, blank c.2.2 c.2.1) t :=
   ⟨unary_halting_undecidable.imp fun _ h => h _ holdsBit_byte, ring_halting_decidable_byte⟩
 
-/-- Five cells that each hold any number leave halting undecidable, while
+/-- Four cells that each hold any number leave halting undecidable, while
     any number of bytes on a ring leave it decidable. -/
 example : (∃ B : Program, ¬ ComputablePred fun n : Nat =>
-      ∃ t, RingRunsTo .unbounded (B, blank 5 [n]) t) ∧
+      ∃ t, RingRunsTo .unbounded (B, blank 4 [n]) t) ∧
     ComputablePred fun c : Program × List Nat × Nat =>
       ∃ t, RingRunsTo .byte (c.1, blank c.2.2 c.2.1) t :=
-  ⟨ring_halting_undecidable.imp fun _ h => h 5 (Nat.le_refl _), ring_halting_decidable_byte⟩
+  ⟨ring_halting_undecidable.imp fun _ h => h 4 (Nat.le_refl _), ring_halting_decidable_byte⟩
 
-example : ∃ B, RingComputesFun 5 B fun n => Part.some (n + 1) :=
+example : ∃ B, RingComputesFun 4 B fun n => Part.some (n + 1) :=
   (partrec_iff_ring (Nat.le_refl _) _).mp (Nat.Partrec.of_primrec Nat.Primrec.succ)
 
 /-- `[->+<]` always returns the pointer, so it stays in two cells, while `[>]`

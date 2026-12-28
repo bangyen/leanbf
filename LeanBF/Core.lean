@@ -9,6 +9,7 @@ import LeanBF.Core.DecimalCompiler
 import LeanBF.Core.FinState
 import LeanBF.Core.Instruction
 import LeanBF.Core.Minsky
+import LeanBF.Core.PackedCompiler
 import LeanBF.Core.Parser
 import LeanBF.Core.Register
 import LeanBF.Core.Ring

@@ -128,6 +128,14 @@ loop per instruction, so finding an instruction needs no flags. The results in
 `Theory.Undecidable` use this one; `Core.Compiler` is the one that
 `turingCompleteness_proof` is about.
 
+### The Four-Cell Compiler (`LeanBF.Core.PackedCompiler`)
+
+This one starts from a register machine. All the registers and the program
+counter are one number, and each remainder modulo a fixed product has its own
+case, as in Conway's generalized Collatz functions. The cases are found the way
+`Small.dispatch` finds an instruction. The programs are large: there is a case
+for every instruction and every combination of remainders.
+
 ### The Bit Compiler (`LeanBF.Core.UnaryCompiler`)
 
 A second compiler for the same machines, whose programs keep every cell at `0`
@@ -556,6 +564,10 @@ so a few small values already need a counter beyond any feasible simulation.
   (`small_runs`, `small_halts_iff`) and stays in five cells (`frame_compile`).
   Its proofs use the blocks of `Theory/Unary/Tape.lean`, where every block starts
   and ends on cell `0`.
+- `Theory/FourCells.lean`: `Core.PackedCompiler` follows a register machine both
+  ways, with a loader and a printer, in four cells (`packed_computes`). Several
+  passes can make up one step, and `Split` is the invariant that holds between
+  them. It skips the two-counter machine altogether.
 - `Theory/Undecidable.lean`: `universal_minsky` first — one two-counter
   Minsky program whose halting on `(2 ^ Nat.pair c n, 0)` is equivalent to
   code `c` halting on input `n`, which is the two-counter universality result
@@ -637,10 +649,10 @@ on an unbounded tape.
   all end where they start, so such a program does the same on a ring
   (`ring_agrees_of_frame`), and with bounded cells its halting is decidable
   (`balanced_halting_decidable`).
-- `Theory/Ring/Computes.lean`: `Theory/Undecidable` keeps track of the `Frame` of
-  what it builds, which is cells `0` to `4` (`brainfuck_computes_within`). So five
-  unbounded cells compute exactly the partial recursive functions
-  (`partrec_iff_ring`), and halting is undecidable for them.
+- `Theory/Ring/Computes.lean`: the programs of `Theory/FourCells` stay in cells
+  `0` to `3` and always return the pointer. So four unbounded cells compute
+  exactly the partial recursive functions (`partrec_iff_ring`), and halting is
+  undecidable for them.
 
 ## Example Programs
 
@@ -708,7 +720,7 @@ being about the compiler rather than about that construction.
 ## Project Structure
 
 - `LeanBF/Core`: Definitions (Instruction, State, Cells, FinState, Semantics,
-  Minsky, Register, Compiler, SmallCompiler,
+  Minsky, Register, Compiler, SmallCompiler, PackedCompiler,
   UnaryCompiler, DecimalCompiler, Ring, Parser, Runner).
 - `LeanBF/Theory`: Theorems. The completeness half — tape algebra, semantics,
   determinism, loop machinery, invariance, the dispatch simulation — the

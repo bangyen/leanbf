@@ -5,6 +5,8 @@ Authors: Bangyen Pham
 -/
 
 import LeanBF.Theory.Ring.Agree
+import LeanBF.Theory.Ring.Balanced
+import LeanBF.Theory.Ring.Computes
 import LeanBF.Theory.Ring.Decidable
 import LeanBF.Theory.Ring.Finite
 import LeanBF.Theory.Ring.Primrec

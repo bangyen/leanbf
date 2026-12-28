@@ -3,6 +3,7 @@ Copyright (c) 2026 Bangyen Pham. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Bangyen Pham
 -/
+import LeanBF.Theory.Displacement
 import LeanBF.Theory.Loader
 import LeanBF.Theory.Packing
 import LeanBF.Theory.Printer
@@ -51,10 +52,13 @@ the whole output. The result is `brainfuck_computes`: for every `Nat.Partrec`
   code's.
 * `brainfuck_computes`: For every `Nat.Partrec` function, a Brainfuck
   program that reads the argument and writes the value.
+* `brainfuck_computes_within`: The same, using only 17 cells.
 * `universal_brainfuck_prints`: One Brainfuck program that reads a code and
   its argument and writes the code's result.
 * `halting_problem_nat`: The halting problem, over code numbers.
 * `brainfuck_halting_undecidable`: Brainfuck halting is undecidable.
+* `frame_loadPower`: The loader stays within the same cells.
+* `frame_printLog`: So does the printer.
 * `brainfuck_computes_input`: The same from a blank tape, reading input.
 * `universal_brainfuck_input`: The universal program, from a blank tape.
 * `brainfuck_input_halting_undecidable`: Halting is undecidable from a blank
@@ -125,16 +129,17 @@ end Register
 
 /-- A Brainfuck program for every `Nat.Partrec` function: from the tape
     encoding `2 ^ n` it halts exactly when `f n` is defined, and then holds
-    `2 ^ x` in cell `2` for the value `x`, having written nothing. -/
+    `2 ^ x` in cell `2` for the value `x`, having written nothing. It never
+    leaves cells `0` to `16`. -/
 theorem brainfuck_computes_tape {f : Nat →. Nat} (hf : Nat.Partrec f) :
-    ∃ (B : Program), ∀ (n : Nat),
+    ∃ (B : Program), Frame B 0 0 16 ∧ ∀ (n : Nat),
     (halts B (simState { pc := 0, c1 := 2 ^ n, c2 := 0 }) ↔
       (f n).Dom) ∧
     ∀ x ∈ f n,
       ∃ t, RunsTo (B, simState { pc := 0, c1 := 2 ^ n, c2 := 0 }) t ∧
         HaltsWith { pc := 0, c1 := 2 ^ x, c2 := 0 } t ∧ t.output = [] := by
   rcases Register.minsky_computes hf with ⟨M, hM⟩
-  refine ⟨Compiler.compileProgram M, fun n =>
+  refine ⟨Compiler.compileProgram M, frame_compileProgram M, fun n =>
     ⟨(compiled_halts_iff M _).trans (hM n).1, fun x hx => ?_⟩⟩
   rcases (hM n).2 x hx with ⟨u, hu, hc1, hc2⟩
   rcases turingCompleteness_proof M _ u hu with ⟨t, ht, hptr, hflag, h1, h2⟩
@@ -157,7 +162,7 @@ theorem brainfuck_computes_tape {f : Nat →. Nat} (hf : Nat.Partrec f) :
 theorem universal_brainfuck : ∃ (B : Program), ∀ (c n : Nat),
     halts B (simState { pc := 0, c1 := 2 ^ Nat.pair c n, c2 := 0 }) ↔
       (Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n).Dom := by
-  rcases brainfuck_computes_tape Register.partrec_evalPacked with ⟨B, hB⟩
+  rcases brainfuck_computes_tape Register.partrec_evalPacked with ⟨B, _, hB⟩
   refine ⟨B, fun c n => ?_⟩
   have h := (hB (Nat.pair c n)).1
   simpa only [Nat.unpair_pair] using h
@@ -206,17 +211,29 @@ theorem brainfuck_halting_undecidable :
   congr 1
   exact propext (hB c 0)
 
+/-- `loadPower` stays within the cells the compiled program uses. -/
+theorem frame_loadPower : Frame loadPower 0 0 16 :=
+  ⟨0, 0, 4, by
+    norm_num [loadPower, powerLoop, doubleLoop, returnLoop, disp],
+    by omega, by omega, by omega⟩
+
+/-- `printLog` stays within them too. -/
+theorem frame_printLog : Frame printLog 0 4 16 :=
+  ⟨4, 0, 4, by
+    norm_num [printLog, logLoop, halveLoop, returnLoop, Compiler.clearHere, disp],
+    by omega, by omega, by omega⟩
+
 /-- `brainfuck_computes_tape` from a blank tape, reading `n` as input. -/
 theorem brainfuck_computes_input {f : Nat →. Nat} (hf : Nat.Partrec f) :
-    ∃ (B : Program), ∀ (n : Nat),
+    ∃ (B : Program), Frame B 0 0 16 ∧ ∀ (n : Nat),
     (halts B { State.mkEmpty with input := [n] } ↔
       (f n).Dom) ∧
     ∀ x ∈ f n,
       ∃ t, RunsTo (B, { State.mkEmpty with input := [n] }) t ∧
         HaltsWith { pc := 0, c1 := 2 ^ x, c2 := 0 } t ∧ t.output = [] := by
-  rcases brainfuck_computes_tape hf with ⟨B, hB⟩
-  refine ⟨loadPower ++ B, fun n => ⟨(halts_loadPower_iff B _).trans (hB n).1,
-    fun x hx => ?_⟩⟩
+  rcases brainfuck_computes_tape hf with ⟨B, hframe, hB⟩
+  refine ⟨loadPower ++ B, fapp frame_loadPower hframe, fun n =>
+    ⟨(halts_loadPower_iff B _).trans (hB n).1, fun x hx => ?_⟩⟩
   rcases (hB n).2 x hx with ⟨t, ht, hfinal⟩
   exact ⟨t, RunsTo_append B _ t (runsTo_loadPower n) ht, hfinal⟩
 
@@ -225,7 +242,7 @@ theorem brainfuck_computes_input {f : Nat →. Nat} (hf : Nat.Partrec f) :
 theorem universal_brainfuck_input : ∃ (B : Program), ∀ (c n : Nat),
     halts B { State.mkEmpty with input := [Nat.pair c n] } ↔
       (Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code c) n).Dom := by
-  rcases brainfuck_computes_input Register.partrec_evalPacked with ⟨B, hB⟩
+  rcases brainfuck_computes_input Register.partrec_evalPacked with ⟨B, _, hB⟩
   refine ⟨B, fun c n => ?_⟩
   have h := (hB (Nat.pair c n)).1
   simpa only [Nat.unpair_pair] using h
@@ -242,19 +259,20 @@ theorem brainfuck_input_halting_undecidable :
   rcases brainfuck_halting_undecidable with ⟨B, hB⟩
   exact ⟨loadPower ++ B, fun h => hB (h.of_eq fun m => halts_loadPower_iff B m)⟩
 
-/-- Brainfuck computes every `Nat.Partrec` function. For each `f` there is
-    a program that, from a blank tape with `n` as its only input, halts
-    exactly when `f n` is defined, and whose output is exactly `[x]` when, and
-    only when, `f n` is `x`. -/
-theorem brainfuck_computes {f : Nat →. Nat} (hf : Nat.Partrec f) :
-    ∃ (B : Program), ∀ (n : Nat),
+/-- Brainfuck computes every `Nat.Partrec` function with 17 cells. For each
+    `f` there is a program that never leaves cells `0` to `16` and that, from
+    a blank tape with `n` as its only input, halts exactly when `f n` is
+    defined, and whose output is exactly `[x]` when, and only when, `f n` is
+    `x`. -/
+theorem brainfuck_computes_within {f : Nat →. Nat} (hf : Nat.Partrec f) :
+    ∃ (B : Program), Frame B 0 4 16 ∧ ∀ (n : Nat),
     (halts B { State.mkEmpty with input := [n] } ↔
       (f n).Dom) ∧
     ∀ x, (∃ t, RunsTo (B, { State.mkEmpty with input := [n] }) t ∧
         t.output = [x]) ↔
       x ∈ f n := by
-  rcases brainfuck_computes_input hf with ⟨B, hB⟩
-  refine ⟨B ++ printLog, fun n => ?_⟩
+  rcases brainfuck_computes_input hf with ⟨B, hframe, hB⟩
+  refine ⟨B ++ printLog, fapp hframe frame_printLog, fun n => ?_⟩
   -- A defined value `x` gives a run that writes exactly `x`.
   have hprint : ∀ x ∈ f n,
       ∃ t, RunsTo (B ++ printLog, { State.mkEmpty with input := [n] }) t ∧
@@ -280,6 +298,19 @@ theorem brainfuck_computes {f : Nat →. Nat} (hf : Nat.Partrec f) :
     rw [runsTo_deterministic _ _ _ ht hu, huout] at hout
     rw [← List.singleton_inj.mp hout]
     exact hy
+
+/-- Brainfuck computes every `Nat.Partrec` function. For each `f` there is
+    a program that, from a blank tape with `n` as its only input, halts
+    exactly when `f n` is defined, and whose output is exactly `[x]` when, and
+    only when, `f n` is `x`. -/
+theorem brainfuck_computes {f : Nat →. Nat} (hf : Nat.Partrec f) :
+    ∃ (B : Program), ∀ (n : Nat),
+    (halts B { State.mkEmpty with input := [n] } ↔
+      (f n).Dom) ∧
+    ∀ x, (∃ t, RunsTo (B, { State.mkEmpty with input := [n] }) t ∧
+        t.output = [x]) ↔
+      x ∈ f n :=
+  (brainfuck_computes_within hf).imp fun _ h => h.2
 
 /-- One Brainfuck program that runs every recursive code: `brainfuck_computes`
     for the function that runs a code on an argument. From a blank tape with

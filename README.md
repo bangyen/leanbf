@@ -69,6 +69,19 @@ theorem ring_halting_decidable_byte :
 ```
 
 So for 8-bit Brainfuck it is the unbounded tape that makes halting undecidable.
+
+**With unbounded cells, 17 of them are enough.** Bound the tape instead of the
+cells and nothing is lost: a tape of 17 cells, or any fixed length above that,
+still computes exactly the partial recursive functions.
+
+```lean
+theorem partrec_iff_ring {size : Nat} (hsize : 17 ≤ size) (f : Nat →. Nat) :
+    Nat.Partrec f ↔ ∃ B : Program, RingComputesFun size B f
+```
+
+Its halting is undecidable (`ring_halting_undecidable`). Bounding both the cells
+and the tape is what makes halting decidable.
+
 The two tapes differ only for a program that goes all the way round: one that
 stays within `size` consecutive cells does exactly the same on a tape of `size`
 cells (`ring_agrees`), and every halting run fits on a long enough one
@@ -94,8 +107,8 @@ echo 'Hello' | lake exe leanbf cat.bf
 ```
 
 What `leanbf` writes is proved to be the output of the program's halting run
-(`runRounds_correct`, or `runRoundsWith_correct` with `--wrap`). That leaves the reading and writing of bytes, and
-Lean's compiler, to trust.
+(`runRounds_correct`, or `runRoundsWith_correct` with `--wrap`). That leaves the
+reading and writing of bytes, and Lean's compiler, to trust.
 
 It follows the semantics the theorems use, which some programs do not expect:
 
@@ -139,6 +152,11 @@ position is a flag per instruction.
 **Undecidability** follows from the first direction: one Brainfuck program can
 run every partial recursive function, so deciding whether it halts would solve
 the halting problem.
+
+**Seventeen cells** (`ring_computes`): every loop in a compiled program ends where
+it started, so how far the pointer goes can be read off the program (`disp`).
+The answer is cells 0 to 16. By the same argument, a program that computes
+everything with bytes must have a loop that moves (`disp_eq_none`).
 
 **Decidability on a finite tape** (`ring_halting_decidable`): only finitely many
 configurations can be reached, so a run that never halts must repeat one.

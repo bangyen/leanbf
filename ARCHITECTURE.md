@@ -602,6 +602,14 @@ on an unbounded tape.
   tape (`agrees_advance`), so it halts alike with the same output
   (`ring_agrees`), and every halting run is reproduced on all large enough rings
   (`ring_of_runsToWith`).
+- `Theory/Ring/Balanced.lean`: `disp` bounds the pointer of a program whose loops
+  all end where they start, so such a program does the same on a ring
+  (`ring_agrees_of_frame`), and with bounded cells its halting is decidable
+  (`balanced_halting_decidable`).
+- `Theory/Ring/Computes.lean`: `Theory/Undecidable` keeps track of the `Frame` of
+  what it builds, which is cells `0` to `16` (`brainfuck_computes_within`). So 17
+  unbounded cells compute exactly the partial recursive functions
+  (`partrec_iff_ring`), and halting is undecidable for them.
 
 ## Example Programs
 
@@ -675,8 +683,8 @@ being about the compiler rather than about that construction.
   undecidability half, in `Trace`, `Embed`, `Transfer`, `Arith`, `Godel`,
   `Universal`, `Packing`, `Loader`, `Printer`, `WriteFree` and
   `Undecidable`, small cells, in `BigStep`, `Unary` and `EvalWith`, the
-  finite tape, in `Ring`, and `Idioms`, which states the hand-written Brainfuck loops
-  directly.
+  finite tape, in `Ring`, and hand-written programs, in `Idioms`, `Blocks`,
+  `Row`, `Decimal`, `ReadDecimal` and `Render`.
 - `LeanBF/Examples`: Example programs, split into `Brainfuck` (programs
   written in Brainfuck) and `Minsky` (two-counter machines that exercise the
   compiler). Both keep the `LeanBF.Examples` namespace.
@@ -689,6 +697,4 @@ The project requires Mathlib pinned at `v4.28.0` (see `lakefile.toml`), and
 the `Core`/`Theory` files live under the single `LeanBF` namespace. The
 `maxRecDepth` and `moreLeanArgs` options are raised so that the kernel can
 `decide` deep `List.replicate`-heavy terms (e.g. the compiler's 256-step
-`pc`-clearing blocks) without overflowing the default recursion limit. The
-`.lake/packages` sources are symlinked to the sibling LeanSharp checkout to
-avoid duplicating Mathlib on disk.
+`pc`-clearing blocks) without overflowing the default recursion limit.

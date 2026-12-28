@@ -102,4 +102,34 @@ example : (∃ B : Program, ¬ ComputablePred fun n : Nat =>
       ∃ t, RingRunsTo .byte (c.1, blank c.2.2 c.2.1) t :=
   ⟨unary_halting_undecidable.imp fun _ h => h _ holdsBit_byte, ring_halting_decidable_byte⟩
 
+/-- Seventeen cells that each hold any number leave halting undecidable, while
+    any number of bytes on a ring leave it decidable. -/
+example : (∃ B : Program, ¬ ComputablePred fun n : Nat =>
+      ∃ t, RingRunsTo .unbounded (B, blank 17 [n]) t) ∧
+    ComputablePred fun c : Program × List Nat × Nat =>
+      ∃ t, RingRunsTo .byte (c.1, blank c.2.2 c.2.1) t :=
+  ⟨ring_halting_undecidable.imp fun _ h => h 17 (Nat.le_refl _), ring_halting_decidable_byte⟩
+
+example : ∃ B, RingComputesFun 17 B fun n => Part.some (n + 1) :=
+  (partrec_iff_ring (Nat.le_refl _) _).mp (Nat.Partrec.of_primrec Nat.Primrec.succ)
+
+/-- `[->+<]` always returns the pointer, so it stays in two cells, while `[>]`
+    has no such bound. -/
+example : disp (parse "[->+<]") = some (0, 0, 1) := by
+  rw [show parse "[->+<]" = [.loop [.dec_val, .inc_ptr, .inc_val, .dec_ptr]] from rfl]
+  norm_num [disp]
+
+example : disp (parse "[>]") = none := by
+  rw [show parse "[>]" = [.loop [.inc_ptr]] from rfl]
+  norm_num [disp]
+
+/-- So with bytes, halting of `[->+<]` is decidable from its input. -/
+example : ComputablePred fun l : List Nat =>
+    ∃ t, RunsToWith .byte (moveTo 1, { State.mkEmpty with input := l }) t :=
+  balanced_halting_decidable isPrimrec_byte boundedBy_byte (by
+    rw [show disp (moveTo 1) = some (0, 0, 1) by
+      rw [show moveTo 1 = [.loop [.dec_val, .inc_ptr, .inc_val, .dec_ptr]] from rfl]
+      norm_num [disp]]
+    exact Option.some_ne_none _)
+
 end LeanBF.Tests

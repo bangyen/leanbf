@@ -10,7 +10,8 @@ compiles a two-counter machine into Brainfuck; undecidability builds a
 two-counter machine whose halting is as hard as the halting problem, and
 compiles that. The first half is `Core.Compiler` with `Theory.Simulate` and
 `Theory.Completeness`; the second is everything under `Theory.Universal` and
-`Theory.Packing`, closed by `Theory.Undecidable`.
+`Theory.Packing`, compiled by `Core.SmallCompiler` and closed by
+`Theory.Undecidable`.
 
 ## Core Abstractions
 
@@ -118,6 +119,14 @@ window matched.
 The compiled blocks and the full dispatch loop are exercised in `Tests` with
 kernel `decide` reductions on small Minsky programs (`inc1`, `inc2`,
 `jzdec1`, `jzdec2`, `halt`) run to their halting state.
+
+### The Five-Cell Compiler (`LeanBF.Core.SmallCompiler`)
+
+A shorter compiler for the same machines, whose programs use five cells: the
+program counter, the two counters and two for scratch. `Small.dispatch` nests one
+loop per instruction, so finding an instruction needs no flags. The results in
+`Theory.Undecidable` use this one; `Core.Compiler` is the one that
+`turingCompleteness_proof` is about.
 
 ### The Bit Compiler (`LeanBF.Core.UnaryCompiler`)
 
@@ -543,6 +552,10 @@ so a few small values already need a counter beyond any feasible simulation.
 - `Theory/WriteFree.lean`: `WriteFree`, a program with no `.` at any depth.
   `runsTo_output_of_writeFree` says a run of one leaves the output alone, and
   `writeFree_compileProgram` that every compiled program is one.
+- `Theory/FiveCells.lean`: `Core.SmallCompiler` follows the machine both ways
+  (`small_runs`, `small_halts_iff`) and stays in five cells (`frame_compile`).
+  Its proofs use the blocks of `Theory/Unary/Tape.lean`, where every block starts
+  and ends on cell `0`.
 - `Theory/Undecidable.lean`: `universal_minsky` first — one two-counter
   Minsky program whose halting on `(2 ^ Nat.pair c n, 0)` is equivalent to
   code `c` halting on input `n`, which is the two-counter universality result
@@ -625,7 +638,7 @@ on an unbounded tape.
   (`ring_agrees_of_frame`), and with bounded cells its halting is decidable
   (`balanced_halting_decidable`).
 - `Theory/Ring/Computes.lean`: `Theory/Undecidable` keeps track of the `Frame` of
-  what it builds, which is cells `0` to `16` (`brainfuck_computes_within`). So 17
+  what it builds, which is cells `0` to `4` (`brainfuck_computes_within`). So five
   unbounded cells compute exactly the partial recursive functions
   (`partrec_iff_ring`), and halting is undecidable for them.
 
@@ -695,8 +708,8 @@ being about the compiler rather than about that construction.
 ## Project Structure
 
 - `LeanBF/Core`: Definitions (Instruction, State, Cells, FinState, Semantics,
-  Minsky, Register, Compiler, UnaryCompiler,
-  DecimalCompiler, Ring, Parser, Runner).
+  Minsky, Register, Compiler, SmallCompiler,
+  UnaryCompiler, DecimalCompiler, Ring, Parser, Runner).
 - `LeanBF/Theory`: Theorems. The completeness half — tape algebra, semantics,
   determinism, loop machinery, invariance, the dispatch simulation — the
   undecidability half, in `Trace`, `Embed`, `Transfer`, `Arith`, `Godel`,

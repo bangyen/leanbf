@@ -19,6 +19,7 @@ import LeanBF.Theory.Encoding
 import LeanBF.Theory.Equivalence
 import LeanBF.Theory.EvalWith
 import LeanBF.Theory.FinState
+import LeanBF.Theory.FiveCells
 import LeanBF.Theory.Godel
 import LeanBF.Theory.Idioms
 import LeanBF.Theory.IfZeroElse

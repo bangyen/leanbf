@@ -94,12 +94,12 @@ theorem ring_halting_decidable_byte :
 
 So for 8-bit Brainfuck it is the unbounded tape that makes halting undecidable.
 
-**With unbounded cells, 17 of them are enough.** Bound the tape instead of the
-cells and nothing is lost: a tape of 17 cells, or any fixed length above that,
+**With unbounded cells, five of them are enough.** Bound the tape instead of the
+cells and nothing is lost: a tape of five cells, or any fixed length above that,
 still computes exactly the partial recursive functions.
 
 ```lean
-theorem partrec_iff_ring {size : Nat} (hsize : 17 ≤ size) (f : Nat →. Nat) :
+theorem partrec_iff_ring {size : Nat} (hsize : 5 ≤ size) (f : Nat →. Nat) :
     Nat.Partrec f ↔ ∃ B : Program, RingComputesFun size B f
 ```
 
@@ -188,9 +188,11 @@ one to `s`, or counts it modulo 13. The machine does the rest: it is called once
 per digit read, to multiply by ten, and once per digit written, to put the next
 digit where the remainder modulo 13 shows it.
 
-**Seventeen cells** (`ring_computes`): every loop in a compiled program ends where
-it started, so how far the pointer goes can be read off the program (`disp`).
-The answer is cells 0 to 16. By the same argument, a program that computes
+**Five cells** (`ring_computes`). The compiled program keeps the program counter,
+the two counters and two scratch cells, and nothing else (`Core.SmallCompiler`).
+It finds an instruction by counting the program counter down through nested
+loops. Every loop ends where it started, so how far the pointer goes can be read
+off the program (`disp`). By the same argument, a program that computes
 everything with bytes must have a loop that moves (`disp_eq_none`).
 
 **Decidability on a finite tape** (`ring_halting_decidable`): only finitely many
@@ -276,8 +278,8 @@ Pull requests are welcome. Some open directions:
 
 - **Faster programs**: the compiled programs are for proving, not running. They
   hold `2 ^ n` to work on `n`, so even small inputs take far too long.
-- **Fewer cells**: 17 unbounded cells are enough. The compiler was not written to
-  use few, so fewer may do.
+- **Fewer cells**: five unbounded cells are enough. Whether four would do is not
+  settled here.
 - **More verified programs**: `Theory.Blocks`, `Theory.Row` and the decimal reader
   and printer give the parts to build them from.
 

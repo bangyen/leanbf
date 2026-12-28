@@ -14,6 +14,7 @@ import LeanBF.Core.Register
 import LeanBF.Core.Ring
 import LeanBF.Core.Runner
 import LeanBF.Core.Semantics
+import LeanBF.Core.SmallCompiler
 import LeanBF.Core.State
 import LeanBF.Core.UnaryCompiler
 

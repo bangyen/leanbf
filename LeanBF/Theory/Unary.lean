@@ -6,6 +6,7 @@ Authors: Bangyen Pham
 
 import LeanBF.Theory.Unary.Computes
 import LeanBF.Theory.Unary.ComputesDecimal
+import LeanBF.Theory.Unary.Constant
 import LeanBF.Theory.Unary.Decimal
 import LeanBF.Theory.Unary.InputOutput
 import LeanBF.Theory.Unary.Machine

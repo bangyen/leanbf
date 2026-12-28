@@ -102,15 +102,15 @@ example : (∃ B : Program, ¬ ComputablePred fun n : Nat =>
       ∃ t, RingRunsTo .byte (c.1, blank c.2.2 c.2.1) t :=
   ⟨unary_halting_undecidable.imp fun _ h => h _ holdsBit_byte, ring_halting_decidable_byte⟩
 
-/-- Seventeen cells that each hold any number leave halting undecidable, while
+/-- Five cells that each hold any number leave halting undecidable, while
     any number of bytes on a ring leave it decidable. -/
 example : (∃ B : Program, ¬ ComputablePred fun n : Nat =>
-      ∃ t, RingRunsTo .unbounded (B, blank 17 [n]) t) ∧
+      ∃ t, RingRunsTo .unbounded (B, blank 5 [n]) t) ∧
     ComputablePred fun c : Program × List Nat × Nat =>
       ∃ t, RingRunsTo .byte (c.1, blank c.2.2 c.2.1) t :=
-  ⟨ring_halting_undecidable.imp fun _ h => h 17 (Nat.le_refl _), ring_halting_decidable_byte⟩
+  ⟨ring_halting_undecidable.imp fun _ h => h 5 (Nat.le_refl _), ring_halting_decidable_byte⟩
 
-example : ∃ B, RingComputesFun 17 B fun n => Part.some (n + 1) :=
+example : ∃ B, RingComputesFun 5 B fun n => Part.some (n + 1) :=
   (partrec_iff_ring (Nat.le_refl _) _).mp (Nat.Partrec.of_primrec Nat.Primrec.succ)
 
 /-- `[->+<]` always returns the pointer, so it stays in two cells, while `[>]`

@@ -11,8 +11,8 @@ import LeanBF.Theory.Ring.Balanced
 
 `Theory.Ring.Balanced` shows that programs which always return the pointer do
 the same on a ring as on the unbounded tape, and `brainfuck_computes_within`
-that such programs, with 17 cells, compute every partial recursive function.
-So a ring of 17 cells that each hold any number computes exactly the partial
+that such programs, with five cells, compute every partial recursive function.
+So a ring of five cells that each hold any number computes exactly the partial
 recursive functions (`partrec_iff_ring`), and its halting is undecidable
 (`ring_halting_undecidable`).
 
@@ -29,9 +29,9 @@ halting is decidable for every number of cells.
 * `ringRunsTo_unique`: A program has one result on a ring.
 * `mem_evalRing_iff`: `evalRing` returns the outputs of halting runs.
 * `evalRing_partrec`: One `Partrec` function runs every program on every ring.
-* `ring_computes`: 17 unbounded cells compute every partial recursive function.
-* `partrec_iff_ring`: And nothing else, on a ring of any size from 17 up.
-* `ring_halting_undecidable`: Halting is undecidable with 17 unbounded cells.
+* `ring_computes`: Five unbounded cells compute every partial recursive function.
+* `partrec_iff_ring`: And nothing else, on a ring of any size from five up.
+* `ring_halting_undecidable`: Halting is undecidable with five unbounded cells.
 -/
 
 namespace LeanBF
@@ -104,19 +104,19 @@ def RingComputesFun (size : Nat) (B : Program) (f : Nat →. Nat) : Prop :=
     ∀ x, (∃ t, RingRunsTo .unbounded (B, blank size [n]) t ∧ t.output = [x]) ↔ x ∈ f n
 
 /-- For every `Nat.Partrec` function one program computes it on every ring of
-    17 cells or more. -/
+    five cells or more. -/
 theorem ring_computes {f : Nat →. Nat} (hf : Nat.Partrec f) :
-    ∃ B : Program, ∀ size ≥ 17, RingComputesFun size B f := by
+    ∃ B : Program, ∀ size ≥ 5, RingComputesFun size B f := by
   rcases brainfuck_computes_within hf with ⟨B, hframe, hB⟩
   refine ⟨B, fun size hsize n => ⟨?_, fun x => ?_⟩⟩
-  · rw [← ring_halts_of_frame (W := 16) hframe hsize, ← (hB n).1, halts_iff_exists_runsTo]
+  · rw [← ring_halts_of_frame (W := 4) hframe hsize, ← (hB n).1, halts_iff_exists_runsTo]
     exact exists_congr fun t => runsToWith_unbounded_iff _ _
-  · rw [← ring_agrees_of_frame (W := 16) hframe hsize, ← (hB n).2 x]
+  · rw [← ring_agrees_of_frame (W := 4) hframe hsize, ← (hB n).2 x]
     exact exists_congr fun t => and_congr_left' (runsToWith_unbounded_iff _ _)
 
-/-- A ring of 17 cells or more, each holding any number, computes exactly the
+/-- A ring of five cells or more, each holding any number, computes exactly the
     `Nat.Partrec` functions. -/
-theorem partrec_iff_ring {size : Nat} (hsize : 17 ≤ size) (f : Nat →. Nat) :
+theorem partrec_iff_ring {size : Nat} (hsize : 5 ≤ size) (f : Nat →. Nat) :
     Nat.Partrec f ↔ ∃ B : Program, RingComputesFun size B f := by
   refine ⟨fun hf => (ring_computes hf).imp fun _ h => h size hsize, fun ⟨B, hB⟩ => ?_⟩
   have hinput : Computable fun n : Nat => (size, [n]) :=
@@ -135,11 +135,11 @@ theorem partrec_iff_ring {size : Nat} (hsize : 17 ≤ size) (f : Nat →. Nat) :
   · exact fun hout => ⟨[x], (mem_evalRing_iff _ _ _ _).mpr hout,
       Part.mem_ofOption.mpr ((singletonVal_eq_some_iff [x] x).mpr rfl)⟩
 
-/-- Halting is undecidable with as few as 17 cells, if each holds any number:
+/-- Halting is undecidable with as few as five cells, if each holds any number:
     for one fixed program, no algorithm decides from its input whether it
     halts. -/
 theorem ring_halting_undecidable :
-    ∃ B : Program, ∀ size ≥ 17, ¬ ComputablePred fun n : Nat =>
+    ∃ B : Program, ∀ size ≥ 5, ¬ ComputablePred fun n : Nat =>
       ∃ t, RingRunsTo .unbounded (B, blank size [n]) t := by
   rcases ring_computes Register.partrec_evalPacked with ⟨B, hB⟩
   refine ⟨B, fun size hsize h => halting_problem_nat 0 ?_⟩

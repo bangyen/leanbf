@@ -19,6 +19,7 @@ import Tests.Equivalence
 import Tests.EvalWith
 import Tests.Examples
 import Tests.FinState
+import Tests.FiveCells
 import Tests.Godel
 import Tests.Idioms
 import Tests.IfZeroElse

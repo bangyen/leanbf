@@ -3,13 +3,12 @@ Copyright (c) 2026 Bangyen Pham. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Bangyen Pham
 -/
-import LeanBF.Theory.Displacement
+import LeanBF.Theory.FiveCells
 import LeanBF.Theory.Loader
 import LeanBF.Theory.Packing
 import LeanBF.Theory.Printer
 import LeanBF.Theory.Simulate
 import LeanBF.Theory.Universal
-import LeanBF.Theory.WriteFree
 import Mathlib.Computability.Halting
 
 /-!
@@ -52,7 +51,7 @@ the whole output. The result is `brainfuck_computes`: for every `Nat.Partrec`
   code's.
 * `brainfuck_computes`: For every `Nat.Partrec` function, a Brainfuck
   program that reads the argument and writes the value.
-* `brainfuck_computes_within`: The same, using only 17 cells.
+* `brainfuck_computes_within`: The same, using only five cells.
 * `universal_brainfuck_prints`: One Brainfuck program that reads a code and
   its argument and writes the code's result.
 * `halting_problem_nat`: The halting problem, over code numbers.
@@ -130,21 +129,21 @@ end Register
 /-- A Brainfuck program for every `Nat.Partrec` function: from the tape
     encoding `2 ^ n` it halts exactly when `f n` is defined, and then holds
     `2 ^ x` in cell `2` for the value `x`, having written nothing. It never
-    leaves cells `0` to `16`. -/
+    leaves cells `0` to `4`. -/
 theorem brainfuck_computes_tape {f : Nat →. Nat} (hf : Nat.Partrec f) :
-    ∃ (B : Program), Frame B 0 0 16 ∧ ∀ (n : Nat),
+    ∃ (B : Program), Frame B 0 0 4 ∧ ∀ (n : Nat),
     (halts B (simState { pc := 0, c1 := 2 ^ n, c2 := 0 }) ↔
       (f n).Dom) ∧
     ∀ x ∈ f n,
       ∃ t, RunsTo (B, simState { pc := 0, c1 := 2 ^ n, c2 := 0 }) t ∧
         HaltsWith { pc := 0, c1 := 2 ^ x, c2 := 0 } t ∧ t.output = [] := by
   rcases Register.minsky_computes hf with ⟨M, hM⟩
-  refine ⟨Compiler.compileProgram M, frame_compileProgram M, fun n =>
-    ⟨(compiled_halts_iff M _).trans (hM n).1, fun x hx => ?_⟩⟩
+  refine ⟨Small.compile M, Small.frame_compile M, fun n =>
+    ⟨(Small.small_halts_iff M _ _).trans (hM n).1, fun x hx => ?_⟩⟩
   rcases (hM n).2 x hx with ⟨u, hu, hc1, hc2⟩
-  rcases turingCompleteness_proof M _ u hu with ⟨t, ht, hptr, hflag, h1, h2⟩
-  exact ⟨t, ht, ⟨hptr, hflag, h1.trans hc1, h2.trans hc2⟩,
-    runsTo_output_of_writeFree _ t ht (writeFree_compileProgram M)⟩
+  rcases Small.small_runs M hu with ⟨t, ht, hfinal, hout⟩
+  rw [hc1, hc2] at hfinal
+  exact ⟨t, ht, hfinal, hout⟩
 
 /-- A single Brainfuck program whose halting decides every recursive
     code's halting.
@@ -153,7 +152,7 @@ theorem brainfuck_computes_tape {f : Nat →. Nat} (hf : Nat.Partrec f) :
     by `machine_computes`, that machine becomes two counters by
     `compile_halts_iff`, the two counters become a Minsky machine by
     `runsTo_toMinsky_iff`, and the Minsky machine becomes Brainfuck by
-    `compiled_halts_iff`. The program is fixed; only the starting tape
+    `Small.small_halts_iff`. The program is fixed; only the starting tape
     varies, and it varies computably in the code and the input.
 
     A decider for Brainfuck halting would therefore decide
@@ -212,20 +211,20 @@ theorem brainfuck_halting_undecidable :
   exact propext (hB c 0)
 
 /-- `loadPower` stays within the cells the compiled program uses. -/
-theorem frame_loadPower : Frame loadPower 0 0 16 :=
+theorem frame_loadPower : Frame loadPower 0 0 4 :=
   ⟨0, 0, 4, by
     norm_num [loadPower, powerLoop, doubleLoop, returnLoop, disp],
     by omega, by omega, by omega⟩
 
 /-- `printLog` stays within them too. -/
-theorem frame_printLog : Frame printLog 0 4 16 :=
+theorem frame_printLog : Frame printLog 0 4 4 :=
   ⟨4, 0, 4, by
     norm_num [printLog, logLoop, halveLoop, returnLoop, Compiler.clearHere, disp],
     by omega, by omega, by omega⟩
 
 /-- `brainfuck_computes_tape` from a blank tape, reading `n` as input. -/
 theorem brainfuck_computes_input {f : Nat →. Nat} (hf : Nat.Partrec f) :
-    ∃ (B : Program), Frame B 0 0 16 ∧ ∀ (n : Nat),
+    ∃ (B : Program), Frame B 0 0 4 ∧ ∀ (n : Nat),
     (halts B { State.mkEmpty with input := [n] } ↔
       (f n).Dom) ∧
     ∀ x ∈ f n,
@@ -259,13 +258,13 @@ theorem brainfuck_input_halting_undecidable :
   rcases brainfuck_halting_undecidable with ⟨B, hB⟩
   exact ⟨loadPower ++ B, fun h => hB (h.of_eq fun m => halts_loadPower_iff B m)⟩
 
-/-- Brainfuck computes every `Nat.Partrec` function with 17 cells. For each
-    `f` there is a program that never leaves cells `0` to `16` and that, from
+/-- Brainfuck computes every `Nat.Partrec` function with five cells. For each
+    `f` there is a program that never leaves cells `0` to `4` and that, from
     a blank tape with `n` as its only input, halts exactly when `f n` is
     defined, and whose output is exactly `[x]` when, and only when, `f n` is
     `x`. -/
 theorem brainfuck_computes_within {f : Nat →. Nat} (hf : Nat.Partrec f) :
-    ∃ (B : Program), Frame B 0 4 16 ∧ ∀ (n : Nat),
+    ∃ (B : Program), Frame B 0 4 4 ∧ ∀ (n : Nat),
     (halts B { State.mkEmpty with input := [n] } ↔
       (f n).Dom) ∧
     ∀ x, (∃ t, RunsTo (B, { State.mkEmpty with input := [n] }) t ∧

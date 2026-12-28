@@ -301,6 +301,25 @@ Searching for a halting step and for a repetition at the same time always ends.
 - **Hello World**: the kernel checks that it prints exactly `Hello World!` and
   a newline.
 
+## Related work
+
+That three unbounded cells are enough is not new. In 2011 Ørjan Johansen published
+[a translation from iterated Collatz functions](https://esolangs.org/wiki/Collatz_function)
+to Brainfuck on three cells, and the proof here uses that method. What it adds is a
+program for every partial recursive function that reads `n` and writes `f n`, and a
+machine-checked proof. Johansen also
+[doubted that two cells would do](https://esolangs.org/wiki/Talk:Brainfuck).
+`ring_universal_iff` confirms it; we know of no earlier proof.
+
+The nearest classical results are about two-counter machines. Given a plain `n`, they
+[cannot compute `2 ^ n`](https://jjj.de/hakmem/automata.html) (Schroeppel), yet their
+halting problem is undecidable. With two Brainfuck cells halting is decidable: such a
+machine can jump anywhere, and Brainfuck only has loops.
+
+Brainfuck without `,` and `.` is close to Böhm's language
+[P′′](https://en.wikipedia.org/wiki/P%E2%80%B2%E2%80%B2) from 1964, which was already
+shown to compute every partial recursive function.
+
 ## The language, precisely
 
 Brainfuck's informal specification leaves some details open. LeanBF chooses:

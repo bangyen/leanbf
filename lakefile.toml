@@ -1,5 +1,5 @@
 name = "leanbf"
-version = "1.0.0"
+version = "1.1.0"
 description = "Formal Lean 4 verification of the Brainfuck esolang focusing on Turing completeness"
 keywords = ["math", "esolang", "formal-verification", "programming-languages"]
 defaultTargets = ["LeanBF", "Tests", "leanbf"]

@@ -654,6 +654,10 @@ on an unbounded tape.
   `0` to `2` and always return the pointer. So three unbounded cells compute
   exactly the partial recursive functions (`partrec_iff_ring`), and halting is
   undecidable for them.
+- `Theory/Ring/OneCell.lean`: with one cell, a halting loop either counts down or
+  starts over near zero or an input, so nothing written is more than the input
+  plus a constant (`one_cell_bound`). So one cell cannot double
+  (`not_ringComputesFun_double`).
 
 ## Example Programs
 

@@ -132,4 +132,10 @@ example : ComputablePred fun l : List Nat =>
       norm_num [disp]]
     exact Option.some_ne_none _)
 
+/-- One cell can add one, but it cannot double. -/
+example : ringOutput .unbounded 20 1 ",+." [4] = some [5] := by decide
+
+example (B : Program) : ¬RingComputesFun 1 B fun n => Part.some (2 * n) :=
+  not_ringComputesFun_double B
+
 end LeanBF.Tests

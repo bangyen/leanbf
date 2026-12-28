@@ -96,7 +96,8 @@ So for 8-bit Brainfuck it is the unbounded tape that makes halting undecidable.
 
 **With unbounded cells, three of them are enough.** Bound the tape instead of the
 cells and nothing is lost: a tape of three cells, or any fixed length above that,
-still computes exactly the partial recursive functions.
+still computes exactly the partial recursive functions. One cell is too few: it
+cannot even double a number.
 
 ```lean
 theorem partrec_iff_ring {size : Nat} (hsize : 3 ≤ size) (f : Nat →. Nat) :
@@ -282,8 +283,8 @@ Pull requests are welcome. Some open directions:
 
 - **Faster programs**: the compiled programs are for proving, not running. They
   hold `2 ^ n` to work on `n`, so even small inputs take far too long.
-- **Fewer cells**: three unbounded cells are enough. Whether two would do is not
-  settled here.
+- **Two cells**: three unbounded cells are enough and one is not
+  (`one_cell_not_enough`). Two is not settled here.
 - **More verified programs**: `Theory.Blocks`, `Theory.Row` and the decimal reader
   and printer give the parts to build them from.
 

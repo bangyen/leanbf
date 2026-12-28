@@ -145,6 +145,10 @@ So every partial recursive function has a program as fast as a Turing machine th
 computes it, with numbers written in binary (`brainfuck_computes_binary`). The way
 of writing them is the same for all functions.
 
+The other way costs nothing. A program with 8-bit cells that starts with its data on
+the tape is a Turing machine with 256 symbols, and the two halt after the same
+number of steps (`program_is_machine`).
+
 **Small cells cost only a constant factor.** Any program for cells that hold up to
 `B` can be translated to one-bit cells, and each step becomes at most
 `10 * B + 20` steps (`widen_simulates`).

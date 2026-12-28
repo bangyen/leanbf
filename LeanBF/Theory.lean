@@ -28,6 +28,7 @@ import LeanBF.Theory.Interpreter
 import LeanBF.Theory.Invariance
 import LeanBF.Theory.Loader
 import LeanBF.Theory.Loop
+import LeanBF.Theory.Machine
 import LeanBF.Theory.Packing
 import LeanBF.Theory.Printer
 import LeanBF.Theory.ReadDecimal

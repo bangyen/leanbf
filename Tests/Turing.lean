@@ -5,7 +5,7 @@ Authors: Bangyen Pham
 -/
 import LeanBF.Core.Runner
 import LeanBF.Examples.Brainfuck.Adder
-import LeanBF.Theory.Binary
+import LeanBF.Theory.Machine
 
 /-!
 # Turing Machine Tests
@@ -74,6 +74,13 @@ example : ∃ (P : Program) (K : Nat), ∀ l : List (Fin 3), (∀ a ∈ l, a ≠
         RunsIn .bit N (P, { State.mkEmpty with input := toBits (l.map Fin.val) }) t ∧
           t.output.reverse = toBits (out.map Fin.val) :=
   (turing_computes_bits flip).imp fun _ h => h.imp fun _ h l hl => (h _ exactTo_bit l hl).1
+
+/-- A program with bytes is a machine that takes as many steps. -/
+example (p : Program) : ∃ (k : Nat) (M : TM0.Machine (Fin 256) (Fin (k + 1))), ∀ n,
+    (∃ t, RunsIn .byte n (p, State.mkEmpty) t) ↔ ∃ d, HaltsIn M n ⟨0, Tape.mk₁ []⟩ d :=
+  (program_is_machine within_byte p).imp fun _ h => h.imp fun _ h n =>
+    have h := h (Tape.mk₁ []) State.mkEmpty ⟨rfl, fun j => by rcases j with (_ | j) | j <;> rfl⟩ n
+    ⟨fun ⟨t, ht⟩ => (h.1 t ht).imp fun _ h => h.1, fun ⟨d, hd⟩ => (h.2 d hd).imp fun _ h => h.1⟩
 
 /-- One encoding of numbers, as long as their binary digits, serves every partial
     recursive function. -/

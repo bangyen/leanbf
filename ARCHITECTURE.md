@@ -624,6 +624,10 @@ so a few small values already need a counter beyond any feasible simulation.
   does with bits (`widen_simulates`). `packed` is an exact map of states, and a
   step becomes at most `10 * B + 20` steps. `Theory.Binary` uses it to run every
   Turing machine on bits (`turing_computes_bits`).
+- `Theory/Machine.lean`: the way back. With cells up to `B`, a program is a Turing
+  machine with `B + 1` symbols that halts after the same number of steps
+  (`program_is_machine`). Its states are what can be left of the program, of which
+  there are finitely many (`finite_rests`).
 
 ### Small cells
 

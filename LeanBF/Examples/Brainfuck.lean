@@ -6,6 +6,7 @@ Authors: Bangyen Pham
 import LeanBF.Examples.Brainfuck.Adder
 import LeanBF.Examples.Brainfuck.Calculator
 import LeanBF.Examples.Brainfuck.Cat
+import LeanBF.Examples.Brainfuck.DecimalMultiplier
 import LeanBF.Examples.Brainfuck.HelloWorld
 import LeanBF.Examples.Brainfuck.Multiplier
 

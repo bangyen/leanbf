@@ -44,6 +44,13 @@ example : ∃ t, RunsTo (parse calculatorSource,
   rw [parse_calculator]
   exact calculator_runs 12 34
 
+/-- The decimal multiplier turns the text `12`, `34` into the text `408`. -/
+example : ∃ t, RunsTo (parse decimalMultiplierSource,
+    { State.mkEmpty with input := decimalText 12 ++ 10 :: decimalText 34 }) t ∧
+      t.output.reverse = decimalText 408 := by
+  rw [parse_decimalMultiplier]
+  exact decimalMultiplier_runs 12 34
+
 example (input : List Nat) : RunsTo (cat, catState input) (catFinal input) :=
   catRuns input
 

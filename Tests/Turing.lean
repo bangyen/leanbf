@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Bangyen Pham
 -/
 import LeanBF.Core.Runner
-import LeanBF.Theory.TuringIO
+import LeanBF.Theory.Binary
 
 /-!
 # Turing Machine Tests
@@ -51,5 +51,11 @@ example : ∃ K, ∀ l : List (Fin 3), (∀ a ∈ l, a ≠ 0) → ∀ n d out re
       ∃ N ≤ K * (n + l.length + out.length + 1), ∃ t,
         RunsIn .byte N (run flip, start l) t ∧ t.output.reverse = out.map Fin.val :=
   (turing_computes exactTo_byte (by decide) (by decide) flip).imp fun _ h l hl => (h l hl).1
+
+/-- One encoding of numbers, as long as their binary digits, serves every partial
+    recursive function. -/
+example : ∃ (m : Nat) (code : Nat → List (Fin (m + 1))), Function.Injective code ∧
+    ∀ n, (code n).length = n.size + 1 :=
+  brainfuck_computes_binary.imp fun _ h => h.imp fun _ h => ⟨h.1, h.2.1⟩
 
 end LeanBF.Tests

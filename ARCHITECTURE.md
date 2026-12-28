@@ -609,6 +609,10 @@ so a few small values already need a counter beyond any feasible simulation.
   the machine does (`turing_simulated`).
 - `Theory/TuringIO.lean`: the same with the loader and the printer
   (`turing_computes`).
+- `Theory/Binary.lean`: Mathlib compiles every partial recursive function to a
+  Turing machine that works in binary. `exists_finite_machine` numbers its states
+  and symbols, and the compiler then gives a program that is as fast
+  (`brainfuck_computes_binary`).
 
 ### Small cells
 
@@ -710,6 +714,8 @@ the echo, the early stop, and the two-step run on empty input.
 cells, and `adder_runs_byte` gives the sum modulo 256 with bytes.
 `Brainfuck/Multiplier` does the same for the product, and `Brainfuck/Calculator`
 joins the decimal reader and printer into a program that adds two lines of text.
+`Brainfuck/DecimalMultiplier` puts the loop of the multiplier in its place, and
+needs no new facts about loops.
 
 `Brainfuck/HelloWorld` is the classic
 `++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.`

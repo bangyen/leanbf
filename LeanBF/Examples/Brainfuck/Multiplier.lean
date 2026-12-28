@@ -29,6 +29,7 @@ add: exactly with unbounded cells, and modulo `256` with bytes.
 
 * `parse_multiplier`: It is what the source above parses to.
 * `bigStep_multiplyRound`: One round adds the second number to the total.
+* `bigStep_multiplyLoop`: The rounds together write the product.
 * `bigStep_multiplier`: What the program writes, with any cells.
 * `multiplier_runs`: With unbounded cells it writes the product.
 * `multiplier_runs_byte`: With bytes it writes the product modulo `256`.
@@ -68,6 +69,28 @@ theorem bigStep_multiplyRound {cells : Cells} {b : Nat} (hdown : cells.CountsDow
     (Nat.lt_of_sub_eq_succ rfl) (Nat.lt_of_sub_eq_succ rfl) hdown hup) <|
   row_go i o 3 0 rfl
 
+/-- The loop applies `+` to an empty total `x * y` times. -/
+theorem bigStep_multiplyLoop {cells : Cells} {x y : Nat} (hx : cells.CountsDown x)
+    (hy : cells.CountsDown y) (hup : cells.incr^[y] 0 = y) (left : Int → Nat) (base : Int)
+    (i o : List Nat) :
+    BigStep cells [.loop ([.dec_val] ++ multiplyRound)]
+      ⟨base + (0 : Nat), row left base [x, y, 0, 0], i, o⟩
+      ⟨base + (0 : Nat), row left base [0, y, cells.incr^[x * y] 0, 0], i, o⟩ := by
+  -- With `n` rounds to go, the other `x - n` have each added `y`.
+  have hloop := bigStep_countLoop (cells := cells) (body := [.dec_val] ++ multiplyRound)
+    (fun n => ⟨base + (0 : Nat), row left base [n, y, cells.incr^[(x - n) * y] 0, 0], i, o⟩)
+    (row_apply _ _ _ 0) x fun m hm => by
+      refine ⟨fun h => Nat.succ_ne_zero m ((row_apply _ _ _ 0).symm.trans h),
+        bigStep_append (row_dec
+          (l := [m + 1, y, cells.incr^[(x - (m + 1)) * y] 0, 0]) (n := 0) i o (Nat.succ_pos 3)
+          (hx m hm)) ?_⟩
+      have hround := bigStep_multiplyRound hy hup left base m
+        (cells.incr^[(x - (m + 1)) * y] 0) i o
+      rwa [← Function.iterate_add_apply, show y + (x - (m + 1)) * y = (x - m) * y by
+        rw [show x - m = x - (m + 1) + 1 by omega, Nat.succ_mul, Nat.add_comm]] at hround
+  dsimp only at hloop
+  rwa [Nat.sub_self, Nat.zero_mul] at hloop
+
 /-- With any cells, the multiplier applies `+` to zero as many times as the
     product of the numbers it stored, and writes the result. -/
 theorem bigStep_multiplier {cells : Cells} (a b : Nat)
@@ -77,20 +100,7 @@ theorem bigStep_multiplier {cells : Cells} (a b : Nat)
       t.output = [cells.incr^[cells.store a * cells.store b] 0] := by
   generalize hx : cells.store a = x at ha
   generalize hy : cells.store b = y at hb hup
-  -- With `n` rounds to go, the other `x - n` have each added `y`.
-  have hloop := bigStep_countLoop (cells := cells) (body := [.dec_val] ++ multiplyRound)
-    (fun n => ⟨0 + (0 : Nat), row (fun _ => 0) 0 [n, y, cells.incr^[(x - n) * y] 0, 0], [], []⟩)
-    rfl x fun m hm => by
-      refine ⟨Nat.succ_ne_zero m, bigStep_append (row_dec
-        (l := [m + 1, y, cells.incr^[(x - (m + 1)) * y] 0, 0]) (n := 0) [] [] (Nat.succ_pos 3)
-        (ha m hm)) ?_⟩
-      have hround := bigStep_multiplyRound hb hup (fun _ => 0) 0 m
-        (cells.incr^[(x - (m + 1)) * y] 0) [] []
-      rwa [← Function.iterate_add_apply, show y + (x - (m + 1)) * y = (x - m) * y by
-        rw [show x - m = x - (m + 1) + 1 by omega, Nat.succ_mul, Nat.add_comm]] at hround
-  change BigStep cells _ ⟨0 + (0 : Nat), row (fun _ => 0) 0
-    [x, y, cells.incr^[(x - x) * y] 0, 0], [], []⟩ _ at hloop
-  rw [Nat.sub_self, Nat.zero_mul] at hloop
+  have hloop := bigStep_multiplyLoop ha hb hup (fun _ => 0) 0 [] []
   have hstart : (⟨0 + (0 : Nat), row (fun _ => 0) 0 [0, 0, 0, 0], [a, b], []⟩ : State) =
       { State.mkEmpty with input := [a, b] } :=
     State.ext rfl (row_blank 0 4) rfl rfl

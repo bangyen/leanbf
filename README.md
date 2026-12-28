@@ -139,6 +139,11 @@ theorem turing_computes (hc : cells.ExactTo bound) (hm : m ≤ bound) (hk : k + 
       ∀ N t, RunsIn cells N (run M, start l) t → ∃ n ≤ N, ∃ d, HaltsIn M n (TM0.init l) d
 ```
 
+So every partial recursive function has a program as fast as a Turing machine that
+computes it, with numbers written in binary, one symbol for each digit
+(`brainfuck_computes_binary`). The alphabet and the way of writing numbers are the
+same for all functions, but the cells must be large enough for the machine's states.
+
 The proofs contain no `sorry`, and CI checks that every declaration depends
 only on Lean's three standard axioms.
 
@@ -272,6 +277,9 @@ Searching for a halting step and for a repetition at the same time always ends.
   works with unbounded cells, and sums up to 255 with 8-bit cells.
   `bigStep_readDecimal` and `bigStep_printDecimal` are its reader and printer,
   ready to use in other programs.
+- **A decimal multiplier** (`decimalMultiplier_runs`,
+  `decimalMultiplier_runs_byte`): the same for the product, put together from the
+  parts of the calculator and the multiplier.
 - **Programs as source** (`parse_sourceOf`): `sourceOf` writes any program as
   Brainfuck source, and parsing that gives the program back.
 - **`cat`** (`catRuns`, `cat_halts`): `,[.,]` always halts, and copies its input
@@ -325,10 +333,9 @@ The code follows Mathlib's naming conventions. The guard scripts come from
 [lean-guards](https://github.com/bangyen/lean-guards), a submodule at
 `scripts/`.
 
-Pull requests are welcome. One open direction:
-
-- **More verified programs**: `Theory.Blocks`, `Theory.Row` and the decimal reader
-  and printer give the parts to build them from.
+Pull requests are welcome. To verify a program of your own, start from
+`Examples/Brainfuck/DecimalMultiplier.lean`: it joins finished parts from
+`Theory.Blocks`, `Theory.Row` and the decimal reader and printer.
 
 ## Citation
 

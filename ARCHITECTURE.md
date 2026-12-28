@@ -153,6 +153,13 @@ from Mathlib, and gives every square seven cells. `Tm.dispatch` finds the state
 and then the symbol, `Tm.act` leaves notes about what to do, and `Tm.settle`
 does it. `Tm.run` adds a loader and a printer.
 
+### From Large Cells to Bits (`LeanBF.Core.Widen`)
+
+`widen B` turns any program for cells that hold up to `B` into one whose cells
+hold only a bit. A cell becomes a block of `B + 2` cells, with the number in it
+as a row of ones. Unlike the other compilers it starts from Brainfuck, and it
+costs only a constant factor.
+
 ### The Ring (`LeanBF.Core.Ring`)
 
 `RingState` is a machine whose tape is a list of fixed length joined at the
@@ -613,6 +620,10 @@ so a few small values already need a counter beyond any feasible simulation.
   Turing machine that works in binary. `exists_finite_machine` numbers its states
   and symbols, and the compiler then gives a program that is as fast
   (`brainfuck_computes_binary`).
+- `Theory/Widen.lean`: what a program does with cells up to `B`, `widen B` of it
+  does with bits (`widen_simulates`). `packed` is an exact map of states, and a
+  step becomes at most `10 * B + 20` steps. `Theory.Binary` uses it to run every
+  Turing machine on bits (`turing_computes_bits`).
 
 ### Small cells
 
@@ -756,7 +767,7 @@ being about the compiler rather than about that construction.
 
 - `LeanBF/Core`: Definitions (Instruction, State, Cells, FinState, Semantics,
   Minsky, Register, Compiler, SmallCompiler, PackedCompiler,
-  UnaryCompiler, DecimalCompiler, TuringCompiler, Ring, Parser, Runner).
+  UnaryCompiler, DecimalCompiler, TuringCompiler, Widen, Ring, Parser, Runner).
 - `LeanBF/Theory`: Theorems. The completeness half — tape algebra, semantics,
   determinism, loop machinery, invariance, the dispatch simulation — the
   undecidability half, in `Trace`, `Embed`, `Transfer`, `Arith`, `Godel`,

@@ -19,6 +19,7 @@ import LeanBF.Core.SmallCompiler
 import LeanBF.Core.State
 import LeanBF.Core.TuringCompiler
 import LeanBF.Core.UnaryCompiler
+import LeanBF.Core.Widen
 
 /-!
 # Core Aggregator

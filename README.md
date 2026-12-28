@@ -126,23 +126,28 @@ cells (`ring_agrees`), and every halting run fits on a long enough one
 Turing machine there is a program that reads the input, runs the machine and
 writes what is left on the tape. If the machine takes `n` steps, the program takes
 at most `K * (n + input length + output length + 1)`, where `K` depends only on
-the machine. Bytes are enough for a machine with up to 255 symbols and 255 states.
+the machine. One bit per cell is enough here too.
 
 ```lean
-theorem turing_computes (hc : cells.ExactTo bound) (hm : m ≤ bound) (hk : k + 1 ≤ bound)
-    (M : TM0.Machine (Fin (m + 1)) (Fin (k + 1))) :
-    ∃ K, ∀ l, (∀ a ∈ l, a ≠ 0) →
-      (∀ n d out rest, HaltsIn M n (TM0.init l) d → (∀ a ∈ out, a ≠ 0) →
-        d.Tape.right₀ = .mk (out ++ 0 :: rest) →
-        ∃ N ≤ K * (n + l.length + out.length + 1), ∃ t,
-          RunsIn cells N (run M, start l) t ∧ t.output.reverse = out.map Fin.val) ∧
-      ∀ N t, RunsIn cells N (run M, start l) t → ∃ n ≤ N, ∃ d, HaltsIn M n (TM0.init l) d
+theorem turing_computes_bits (M : TM0.Machine (Fin (m + 1)) (Fin (k + 1))) :
+    ∃ (P : Program) (K : Nat), ∀ cells : Cells, cells.ExactTo 1 →
+      ∀ l : List (Fin (m + 1)), (∀ a ∈ l, a ≠ 0) →
+        (∀ n d out rest, HaltsIn M n (TM0.init l) d → (∀ a ∈ out, a ≠ 0) →
+          d.Tape.right₀ = .mk (out ++ 0 :: rest) →
+          ∃ N ≤ K * (n + l.length + out.length + 1), ∃ t,
+            RunsIn cells N (P, { State.mkEmpty with input := toBits (l.map Fin.val) }) t ∧
+              t.output.reverse = toBits (out.map Fin.val)) ∧
+        ∀ N t, RunsIn cells N (P, { State.mkEmpty with input := toBits (l.map Fin.val) }) t →
+          ∃ n ≤ N, ∃ d, HaltsIn M n (TM0.init l) d
 ```
 
 So every partial recursive function has a program as fast as a Turing machine that
-computes it, with numbers written in binary, one symbol for each digit
-(`brainfuck_computes_binary`). The alphabet and the way of writing numbers are the
-same for all functions, but the cells must be large enough for the machine's states.
+computes it, with numbers written in binary (`brainfuck_computes_binary`). The way
+of writing them is the same for all functions.
+
+**Small cells cost only a constant factor.** Any program for cells that hold up to
+`B` can be translated to one-bit cells, and each step becomes at most
+`10 * B + 20` steps (`widen_simulates`).
 
 The proofs contain no `sorry`, and CI checks that every declaration depends
 only on Lean's three standard axioms.
@@ -250,6 +255,11 @@ at once, and it composes, so the bound for a round comes from the bounds for its
 parts (`Theory.Steps`). The other compilers are for proving, not running: they
 hold `2 ^ n` to work on `n`, and that takes at least `2 ^ n - n` steps, since no
 step adds more than one to a cell (`runsIn_le`).
+
+**From large cells to bits** (`widen_simulates`). A cell becomes a block of `B + 2`
+cells: a zero, as many ones as the number, and zeros. A command becomes a scan to
+the end of the ones and back. The map from the old states to the new ones is exact,
+so runs carry over in both directions.
 
 **Decidability on a finite tape** (`ring_halting_decidable`): only finitely many
 configurations can be reached, so a run that never halts must repeat one.

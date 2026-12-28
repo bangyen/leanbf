@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Bangyen Pham
 -/
 import LeanBF.Core.Runner
+import LeanBF.Examples.Brainfuck.Adder
 import LeanBF.Theory.Binary
 
 /-!
@@ -16,6 +17,7 @@ re-asserted.
 
 * `flip`: A machine that swaps `1` and `2` and goes back to the start.
 * `turingOutput`: What the program for `flip` writes.
+* `bitOutput`: What a program translated to one-bit cells writes.
 -/
 
 namespace LeanBF.Tests
@@ -37,7 +39,7 @@ def flip : TM0.Machine (Fin 3) (Fin 4) := fun q a =>
 
 /-- What the program for `flip` writes, if it halts within `fuel` steps. -/
 def turingOutput (cells : Cells) (fuel : Nat) (l : List Nat) : Option (List Nat) :=
-  let r := runRounds cells fuel 1 (run flip) (FinState.ofInput l)
+  let r := runRounds cells fuel 1 (Tm.run flip) (FinState.ofInput l)
   if r.2.1 = [] then some r.1 else none
 
 example : turingOutput .byte 1000 [] = some [] := by decide +kernel
@@ -49,8 +51,29 @@ example : ∃ K, ∀ l : List (Fin 3), (∀ a ∈ l, a ≠ 0) → ∀ n d out re
     HaltsIn flip n (TM0.init l) d → (∀ a ∈ out, a ≠ 0) →
       d.Tape.right₀ = .mk (out ++ 0 :: rest) →
       ∃ N ≤ K * (n + l.length + out.length + 1), ∃ t,
-        RunsIn .byte N (run flip, start l) t ∧ t.output.reverse = out.map Fin.val :=
+        RunsIn .byte N (Tm.run flip, start l) t ∧ t.output.reverse = out.map Fin.val :=
   (turing_computes exactTo_byte (by decide) (by decide) flip).imp fun _ h l hl => (h l hl).1
+
+/-- What the translation of a program to one-bit cells writes, if it halts within
+    `fuel` steps. -/
+def bitOutput (B fuel : Nat) (p : Program) (l : List Nat) : Option (List Nat) :=
+  let r := runRounds .bit fuel 1 (widen B p) (FinState.ofInput (toBits l))
+  if r.2.1 = [] then some r.1 else none
+
+/-- `2 + 1` with bits, and `2 + 3` with nothing above `4`. -/
+example : bitOutput 4 2000 Examples.adder [2, 1] = some (toBits [3]) := by decide +kernel
+example : bitOutput 4 2000 Examples.adder [2, 3] = some (toBits [4]) := by decide +kernel
+
+example : Cells.bit.ExactTo 1 := exactTo_bit
+
+/-- Every machine has one program for all cells. -/
+example : ∃ (P : Program) (K : Nat), ∀ l : List (Fin 3), (∀ a ∈ l, a ≠ 0) → ∀ n d out rest,
+    HaltsIn flip n (TM0.init l) d → (∀ a ∈ out, a ≠ 0) →
+      d.Tape.right₀ = .mk (out ++ 0 :: rest) →
+      ∃ N ≤ K * (n + l.length + out.length + 1), ∃ t,
+        RunsIn .bit N (P, { State.mkEmpty with input := toBits (l.map Fin.val) }) t ∧
+          t.output.reverse = toBits (out.map Fin.val) :=
+  (turing_computes_bits flip).imp fun _ h => h.imp fun _ h l hl => (h _ exactTo_bit l hl).1
 
 /-- One encoding of numbers, as long as their binary digits, serves every partial
     recursive function. -/

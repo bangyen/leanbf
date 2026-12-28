@@ -50,6 +50,7 @@ import LeanBF.Theory.TuringIO
 import LeanBF.Theory.Unary
 import LeanBF.Theory.Undecidable
 import LeanBF.Theory.Universal
+import LeanBF.Theory.Widen
 import LeanBF.Theory.WriteFree
 
 /-!

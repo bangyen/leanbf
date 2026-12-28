@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Bangyen Pham
 -/
 import LeanBF.Theory.TuringIO
+import LeanBF.Theory.Widen
 import Mathlib.Computability.TMConfig
 import Mathlib.Computability.TMToPartrec
 import Mathlib.Data.Finite.Prod
@@ -20,6 +21,8 @@ steps for each of its steps (`brainfuck_computes_binary`).
 
 Numbers are read and written in binary, one symbol for each digit, and the first
 symbol marks the end of the tape. The encoding is the same for all functions.
+`Core.Widen` then spreads each cell over a block of cells that hold a bit, so the
+result does not depend on the size of the cells.
 
 ## Main definitions
 
@@ -37,6 +40,10 @@ symbol marks the end of the tape. The encoding is the same for all functions.
 * `symbols_ne`: No symbol of a number is the blank.
 * `trCfg_tape`: The tape that belongs to one stack.
 * `exists_machine`: Every partial recursive function has a machine.
+* `toBits_injective`: Different lists have different bits.
+* `packed_start`: The start of a program and of its translation.
+* `turing_computes_bits`: Every machine has a program that is as fast, on cells of
+  any size.
 * `brainfuck_computes_binary`: And so a program that is as fast.
 -/
 
@@ -250,24 +257,107 @@ theorem exists_machine {m : Nat} (e : Symbol ≃ Fin (m + 1)) (he : e default = 
 
 end Binary
 
-open Turing Tm PartrecToTM2 Binary in
+open Turing Tm
+
+/-- Different lists have different bits. -/
+theorem toBits_injective : Function.Injective toBits := by
+  have hcons : ∀ a l, toBits (a :: l) = List.replicate a 1 ++ 0 :: toBits l := fun a l => by
+    unfold toBits; rw [List.flatMap_cons, List.append_assoc]; rfl
+  have hhead : ∀ (a b : Nat) (x y : List Nat),
+      List.replicate a 1 ++ 0 :: x = List.replicate b 1 ++ 0 :: y → a = b ∧ x = y := fun a => by
+    induction a with
+    | zero =>
+        intro b x y h
+        cases b with
+        | zero => exact ⟨rfl, (List.cons.inj h).2⟩
+        | succ b => cases h
+    | succ a ih =>
+        intro b x y h
+        cases b with
+        | zero => cases h
+        | succ b =>
+            have h' := ih b x y (List.cons.inj h).2
+            exact ⟨congrArg _ h'.1, h'.2⟩
+  intro l
+  induction l with
+  | nil =>
+      intro l' h
+      cases l' with
+      | nil => rfl
+      | cons b l' => rw [hcons] at h; cases b <;> cases h
+  | cons a l ih =>
+      intro l' h
+      cases l' with
+      | nil => rw [hcons] at h; cases a <;> cases h
+      | cons b l' =>
+          rw [hcons, hcons] at h
+          rcases hhead a b _ _ h with ⟨rfl, h'⟩
+          rw [ih h']
+
+/-- The start of a program and of its translation. -/
+theorem packed_start {m : Nat} (B : Nat) (l : List (Fin (m + 1))) :
+    packed B (start l) = { State.mkEmpty with input := toBits (l.map Fin.val) } :=
+  State.ext (Int.mul_zero _) (funext fun _ => if_neg fun h =>
+    Nat.not_lt_zero _ (Int.ofNat_lt.mp (Int.lt_of_lt_of_le h.1 h.2))) rfl rfl
+
+/-- For every Turing machine there is a program that is as fast, up to a constant
+    factor, on cells of any size. Even one bit is enough. Input and output are lists
+    of symbols, each written as ones with a zero after them. The program halts only
+    if the machine does. -/
+theorem turing_computes_bits {m k : Nat} (M : TM0.Machine (Fin (m + 1)) (Fin (k + 1))) :
+    ∃ (P : Program) (K : Nat), ∀ cells : Cells, cells.ExactTo 1 →
+      ∀ l : List (Fin (m + 1)), (∀ a ∈ l, a ≠ 0) →
+        (∀ n d out rest, HaltsIn M n (TM0.init l) d → (∀ a ∈ out, a ≠ 0) →
+          d.Tape.right₀ = .mk (out ++ 0 :: rest) →
+          ∃ N ≤ K * (n + l.length + out.length + 1), ∃ t,
+            RunsIn cells N (P, { State.mkEmpty with input := toBits (l.map Fin.val) }) t ∧
+              t.output.reverse = toBits (out.map Fin.val)) ∧
+        ∀ N t, RunsIn cells N (P, { State.mkEmpty with input := toBits (l.map Fin.val) }) t →
+          ∃ n ≤ N, ∃ d, HaltsIn M n (TM0.init l) d := by
+  let B := m + (k + 1)
+  rcases turing_computes (exactTo_capped B) (Nat.le_add_right m (k + 1))
+    (Nat.le_add_left (k + 1) m) M with ⟨K, hK⟩
+  refine ⟨widen B (run M), (10 * B + 20) * K, fun cells hc l hl => ?_⟩
+  have hsmall : Small B (start l) := ⟨fun _ => Nat.zero_le B, fun x hx => by
+    rcases List.mem_map.mp hx with ⟨a, _, rfl⟩
+    exact Nat.le_trans (Nat.le_of_lt_succ a.2) (Nat.le_add_right m (k + 1))⟩
+  rw [← packed_start B l]
+  refine ⟨fun n d out rest h hout hd => ?_, fun N t h => ?_⟩
+  · rcases (hK l hl).1 n d out rest h hout hd with ⟨N, hN, t, ht, ho⟩
+    rcases (widen_simulates hc B _ hsmall).1 N t ht with ⟨N', hN', ht'⟩
+    refine ⟨N', hN'.trans ?_, _, ht', ?_⟩
+    · rw [Nat.mul_assoc]
+      exact Nat.mul_le_mul_left _ hN
+    · change (t.output.flatMap fun n => 0 :: List.replicate n 1).reverse = _
+      rw [List.reverse_flatMap, ho]
+      refine congrArg (List.flatMap · _) (funext fun n => ?_)
+      change (0 :: List.replicate n 1).reverse = _
+      rw [List.reverse_cons, List.reverse_replicate]
+  · rcases (widen_simulates hc B _ hsmall).2 N t h with ⟨n, hn, u, hu, _⟩
+    rcases (hK l hl).2 n u hu with ⟨n', hn', d, hd⟩
+    exact ⟨n', hn'.trans hn, d, hd⟩
+
+open PartrecToTM2 Binary in
 /-- There is a finite alphabet and one way to write numbers in it, with a symbol for
     each binary digit, in which every partial recursive function has a program as fast
     as a Turing machine: some machine for the function, and a factor `K`, such that
     where the machine takes `s` steps the program takes at most `K` times `s` plus the
-    number of digits read and written. It halts only where the function is defined. -/
+    number of digits read and written. The cells can have any size, down to a bit, and
+    the program halts only where the function is defined. -/
 theorem brainfuck_computes_binary :
     ∃ (m : Nat) (code : Nat → List (Fin (m + 1))), Function.Injective code ∧
       (∀ n, (code n).length = n.size + 1) ∧
       ∀ f : Nat →. Nat, Nat.Partrec f →
-        ∃ (k : Nat) (M : TM0.Machine (Fin (m + 1)) (Fin (k + 1))),
-          ∀ (cells : Cells) (bound : Nat), cells.ExactTo bound → m ≤ bound → k + 1 ≤ bound →
-            ∃ K, ∀ n,
-              (∀ v ∈ f n, ∃ s d, HaltsIn M s (TM0.init (code n)) d ∧
-                ∃ N ≤ K * (s + n.size + v.size + 1), ∃ t,
-                  RunsIn cells N (run M, start (code n)) t ∧
-                    t.output.reverse = (code v).map Fin.val) ∧
-              ((∃ t, RunsToWith cells (run M, start (code n)) t) → (f n).Dom) := by
+        ∃ (k : Nat) (M : TM0.Machine (Fin (m + 1)) (Fin (k + 1))) (P : Program) (K : Nat),
+          ∀ cells : Cells, cells.ExactTo 1 → ∀ n,
+            (∀ v ∈ f n, ∃ s d, HaltsIn M s (TM0.init (code n)) d ∧
+              ∃ N ≤ K * (s + n.size + v.size + 1), ∃ t,
+                RunsIn cells N
+                  (P, { State.mkEmpty with input := toBits ((code n).map Fin.val) }) t ∧
+                  t.output.reverse = toBits ((code v).map Fin.val)) ∧
+            ((∃ t, RunsToWith cells
+              (P, { State.mkEmpty with input := toBits ((code n).map Fin.val) }) t) →
+                (f n).Dom) := by
   haveI : Finite K' := Finite.of_injective
     (fun k => match k with | .main => (0 : Fin 4) | .rev => 1 | .aux => 2 | .stack => 3)
     (by intro a b h; cases a <;> cases b <;> first | rfl | cases h)
@@ -282,19 +372,18 @@ theorem brainfuck_computes_binary :
   refine ⟨m, fun n => (symbols n).map e, (List.map_injective_iff.mpr e.injective).comp
     symbols_injective, hlen, fun f hf => ?_⟩
   rcases exists_machine e he hf with ⟨k, M, hM⟩
-  refine ⟨k, M, fun cells bound hc hm hk => ?_⟩
-  rcases turing_computes hc hm hk M with ⟨K, hK⟩
-  refine ⟨3 * K, fun n => ⟨fun v hv => ?_, fun ⟨t, ht⟩ => ?_⟩⟩
+  rcases turing_computes_bits M with ⟨P, K, hK⟩
+  refine ⟨k, M, P, 3 * K, fun cells hc n => ⟨fun v hv => ?_, fun ⟨t, ht⟩ => ?_⟩⟩
   · rcases (hM n).1 v hv with ⟨d, hd, htape⟩
     rcases (haltsIn_iff M).mpr hd with ⟨s, hs⟩
     refine ⟨s, d, hs, ?_⟩
-    rcases (hK _ (hne n)).1 s d _ [] hs (hne v)
+    rcases (hK cells hc _ (hne n)).1 s d _ [] hs (hne v)
       (htape.trans (Quotient.sound' (.inl ⟨1, rfl⟩))) with ⟨N, hN, t, ht⟩
     refine ⟨N, hN.trans ?_, t, ht⟩
     rw [hlen, hlen, Nat.mul_comm 3 K, Nat.mul_assoc]
     exact Nat.mul_le_mul_left K (by omega)
   · rcases runsIn_iff.mp ht with ⟨N, hN⟩
-    rcases (hK _ (hne n)).2 N t hN with ⟨s, _, d, hd⟩
+    rcases (hK cells hc _ (hne n)).2 N t hN with ⟨s, _, d, hd⟩
     exact (hM n).2 (Part.dom_iff_mem.mpr ⟨d, (haltsIn_iff M).mp ⟨s, hd⟩⟩)
 
 end LeanBF

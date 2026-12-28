@@ -583,6 +583,18 @@ the compiler in `Core.UnaryCompiler`.
   at once. `partrec_iff_byte` and `partrec_iff_bit` are the two-way results, and
   `unary_halting_undecidable` is undecidability.
 
+Reading and writing in decimal reuses that compiler. `Core/DecimalCompiler`
+wraps the compiled machine in loops that call it once per digit.
+
+- `Theory/DigitMachine.lean`: `stepFun f`, the function the machine computes. It
+  multiplies by ten, applies `f`, or moves on to the next digit, depending on
+  its argument. `showState_mod` is why a digit can be read off modulo `13`.
+- `Theory/Unary/Decimal.lean`: the blocks around the calls. `panel` is `tapeOf`
+  with the control cells as a list, and `Calls` is all they assume of the
+  machine.
+- `Theory/Unary/ComputesDecimal.lean`: `decimal_computes` and the two-way
+  results, `partrec_iff_decimal_byte` and `partrec_iff_decimal`.
+
 ### A finite tape
 
 `Theory/Ring` proves that halting is decidable for cells of bounded size on a
@@ -677,7 +689,8 @@ being about the compiler rather than about that construction.
 ## Project Structure
 
 - `LeanBF/Core`: Definitions (Instruction, State, Cells, FinState, Semantics,
-  Minsky, Register, Compiler, UnaryCompiler, Ring, Parser, Runner).
+  Minsky, Register, Compiler, UnaryCompiler,
+  DecimalCompiler, Ring, Parser, Runner).
 - `LeanBF/Theory`: Theorems. The completeness half — tape algebra, semantics,
   determinism, loop machinery, invariance, the dispatch simulation — the
   undecidability half, in `Trace`, `Embed`, `Transfer`, `Arith`, `Godel`,

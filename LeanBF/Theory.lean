@@ -12,6 +12,7 @@ import LeanBF.Theory.Completeness
 import LeanBF.Theory.Computability
 import LeanBF.Theory.Decimal
 import LeanBF.Theory.Determinism
+import LeanBF.Theory.DigitMachine
 import LeanBF.Theory.Displacement
 import LeanBF.Theory.Embed
 import LeanBF.Theory.Encoding

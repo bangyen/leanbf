@@ -5,6 +5,7 @@ Authors: Bangyen Pham
 -/
 import LeanBF.Core.Cells
 import LeanBF.Core.Compiler
+import LeanBF.Core.DecimalCompiler
 import LeanBF.Core.FinState
 import LeanBF.Core.Instruction
 import LeanBF.Core.Minsky

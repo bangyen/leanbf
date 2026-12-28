@@ -43,8 +43,17 @@ search finds a halting run whenever there is one (`halting_semidecidable`).
 
 **One bit per cell is enough.** The theorems above let a cell hold any number,
 but many interpreters give it 8 bits. The same functions can be computed with
-8-bit cells, or even with one-bit cells, when numbers are read and written in
-unary: `n` is given as `n` `1`s.
+8-bit cells, reading and writing ordinary decimal numbers.
+
+```lean
+theorem partrec_iff_decimal_byte (f : Nat →. Nat) :
+    Nat.Partrec f ↔ ∃ B : Program, ComputesDecimal .byte B f
+```
+
+`ComputesDecimal .byte B f` says that `B`, given the text of `n`, halts exactly
+when `f n` is defined, and writes the text of `x` exactly when `f n` is `x`. A
+one-bit cell cannot hold a character, but it is enough when numbers are read and
+written in unary: `n` is given as `n` `1`s.
 
 ```lean
 theorem partrec_iff_byte (f : Nat →. Nat) :
@@ -54,7 +63,7 @@ theorem partrec_iff_bit (f : Nat →. Nat) :
     Nat.Partrec f ↔ ∃ B : Program, ComputesUnary .bit B f
 ```
 
-A single program for each function works with every kind of cell
+In unary, a single program for each function works with every kind of cell
 (`unary_computes`), and halting is undecidable for all of them
 (`unary_halting_undecidable`).
 
@@ -153,6 +162,12 @@ position is a flag per instruction.
 run every partial recursive function, so deciding whether it halts would solve
 the halting problem.
 
+**Decimal numbers with small cells** (`decimal_computes`). The compiled machine
+works on `2 ^ s`. From outside, the program only doubles that number, which adds
+one to `s`, or counts it modulo 13. The machine does the rest: it is called once
+per digit read, to multiply by ten, and once per digit written, to put the next
+digit where the remainder modulo 13 shows it.
+
 **Seventeen cells** (`ring_computes`): every loop in a compiled program ends where
 it started, so how far the pointer goes can be read off the program (`disp`).
 The answer is cells 0 to 16. By the same argument, a program that computes
@@ -239,9 +254,10 @@ The code follows Mathlib's naming conventions. The guard scripts come from
 
 Pull requests are welcome. Some open directions:
 
-- **Decimal input and output with small cells**: the programs that compute every
-  function with 8-bit cells read and write numbers in unary. `Theory.Decimal`
-  handles one cell's worth; those numbers are spread over many cells.
+- **Faster programs**: the compiled programs are for proving, not running. They
+  hold `2 ^ n` to work on `n`, so even small inputs take far too long.
+- **Fewer cells**: 17 unbounded cells are enough. The compiler was not written to
+  use few, so fewer may do.
 - **More verified programs**: `Theory.Blocks`, `Theory.Row` and the decimal reader
   and printer give the parts to build them from.
 

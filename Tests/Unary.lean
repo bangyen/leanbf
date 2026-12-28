@@ -56,4 +56,22 @@ example : ∃ B : Program,
     ¬ ComputablePred fun n : Nat => ∃ t, RunsToWith .byte (B, initWith n) t :=
   unary_halting_undecidable.imp fun _ h => h _ holdsBit_byte
 
+/-- The digits of `42` are announced one at a time by the remainder modulo
+    `13`, and then `12` says there are no more. -/
+example : (let q := packDigits (decimalDigits 42)
+    [q, q / 11, q / 11 / 11].map fun q => 2 ^ showState q % 13) = [5, 3, 12] := by
+  decide +kernel
+
+/-- One program per function reads and writes decimal numbers, with bytes and
+    with natural numbers. -/
+example {f : Nat →. Nat} (hf : Nat.Partrec f) :
+    ∃ B, ComputesDecimal .byte B f ∧ ComputesDecimal .unbounded B f :=
+  (decimal_computes hf).imp fun _ h =>
+    ⟨h _ 255 exactTo_byte (by omega), h _ 60 (exactTo_unbounded 60) (Nat.le_refl _)⟩
+
+/-- One 8-bit program runs every recursive code, in decimal. -/
+example : ∃ B, ComputesDecimal .byte B fun m =>
+    Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code m.unpair.1) m.unpair.2 :=
+  (partrec_iff_decimal_byte _).mp Register.partrec_evalPacked
+
 end LeanBF.Tests

@@ -29,6 +29,7 @@ import Tests.Packing
 import Tests.Parser
 import Tests.Printer
 import Tests.Register
+import Tests.Ring
 import Tests.Runner
 import Tests.Semantics
 import Tests.Simulate

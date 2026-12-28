@@ -25,6 +25,7 @@ import LeanBF.Theory.Loader
 import LeanBF.Theory.Loop
 import LeanBF.Theory.Packing
 import LeanBF.Theory.Printer
+import LeanBF.Theory.Ring
 import LeanBF.Theory.Runner
 import LeanBF.Theory.Semantics
 import LeanBF.Theory.Simulate

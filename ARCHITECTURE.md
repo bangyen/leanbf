@@ -128,6 +128,12 @@ per instruction, with a second set of flags for the next one, so a pass over
 the main loop takes exactly one step. `Unary.program` adds a loader and a
 printer in unary. `Cells.HoldsBit` is all it needs of a cell.
 
+### The Ring (`LeanBF.Core.Ring`)
+
+`RingState` is a machine whose tape is a list of fixed length joined at the
+ends, and `RingRunsTo` is its runs. Only the pointer moves differ from
+`Core.Cells`.
+
 ### Parser (`LeanBF.Core.Parser`)
 
 `parse : String → Program` reads Brainfuck concrete syntax. The recursion is
@@ -563,6 +569,21 @@ the compiler in `Core.UnaryCompiler`.
   at once. `partrec_iff_byte` and `partrec_iff_bit` are the two-way results, and
   `unary_halting_undecidable` is undecidability.
 
+### A finite tape
+
+`Theory/Ring` proves that halting is decidable for cells of bounded size on a
+ring. Both conditions matter: `unary_halting_undecidable` covers bounded cells
+on an unbounded tape.
+
+- `Theory/Ring/Finite.lean`: finitely many configurations are reachable, once
+  output is left out. The main step is `exists_finite_codes`, that unrolling
+  loops only ever gives finitely many different programs.
+- `Theory/Ring/Primrec.lean`: one step on a ring is primitive recursive.
+- `Theory/Ring/Decidable.lean`: a run that never halts repeats a configuration
+  (`exists_repeats`), and a run that repeats never halts
+  (`not_halted_of_repeats`). Halting and not halting can then both be searched
+  for, which makes halting decidable (`ring_halting_decidable`).
+
 ## Example Programs
 
 `LeanBF/Examples` holds example programs, split by what they are written in.
@@ -623,13 +644,13 @@ being about the compiler rather than about that construction.
 ## Project Structure
 
 - `LeanBF/Core`: Definitions (Instruction, State, Cells, FinState, Semantics,
-  Minsky, Register, Compiler, UnaryCompiler, Parser, Runner).
+  Minsky, Register, Compiler, UnaryCompiler, Ring, Parser, Runner).
 - `LeanBF/Theory`: Theorems. The completeness half — tape algebra, semantics,
   determinism, loop machinery, invariance, the dispatch simulation — the
   undecidability half, in `Trace`, `Embed`, `Transfer`, `Arith`, `Godel`,
   `Universal`, `Packing`, `Loader`, `Printer`, `WriteFree` and
-  `Undecidable`, small cells, in `BigStep`, `Unary` and `EvalWith`, and
-  `Idioms`, which states the hand-written Brainfuck loops
+  `Undecidable`, small cells, in `BigStep`, `Unary` and `EvalWith`, the
+  finite tape, in `Ring`, and `Idioms`, which states the hand-written Brainfuck loops
   directly.
 - `LeanBF/Examples`: Example programs, split into `Brainfuck` (programs
   written in Brainfuck) and `Minsky` (two-counter machines that exercise the

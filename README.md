@@ -58,6 +58,18 @@ A single program for each function works with every kind of cell
 (`unary_computes`), and halting is undecidable for all of them
 (`unary_halting_undecidable`).
 
+**On a finite tape, halting is decidable.** Real interpreters have a tape of
+fixed length. With 8-bit cells on such a tape, joined at the ends, one algorithm
+decides halting for every program, input and tape length.
+
+```lean
+theorem ring_halting_decidable_byte :
+    ComputablePred fun c : Program × List Nat × Nat =>
+      ∃ t, RingRunsTo .byte (c.1, RingState.blank c.2.2 c.2.1) t
+```
+
+So for 8-bit Brainfuck it is the unbounded tape that makes halting undecidable.
+
 The proofs contain no `sorry`, and CI checks that every declaration depends
 only on Lean's three standard axioms.
 
@@ -123,6 +135,10 @@ position is a flag per instruction.
 **Undecidability** follows from the first direction: one Brainfuck program can
 run every partial recursive function, so deciding whether it halts would solve
 the halting problem.
+
+**Decidability on a finite tape** (`ring_halting_decidable`): only finitely many
+configurations can be reached, so a run that never halts must repeat one.
+Searching for a halting step and for a repetition at the same time always ends.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) goes through each layer in detail.
 

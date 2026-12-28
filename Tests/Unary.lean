@@ -74,4 +74,11 @@ example : ∃ B, ComputesDecimal .byte B fun m =>
     Nat.Partrec.Code.eval (Denumerable.ofNat Nat.Partrec.Code m.unpair.1) m.unpair.2 :=
   (partrec_iff_decimal_byte _).mp Register.partrec_evalPacked
 
+/-- No function needs a program of its own to be verified. Here is one for the
+    factorial, with bytes and numbers of any size. -/
+example : ∃ B : Program, ComputesDecimal .byte B
+    fun n => Part.some (n.rec 1 fun k r => (k + 1) * r) := by
+  refine (partrec_iff_decimal_byte _).mp (Partrec.nat_iff.mp (Primrec.to_comp ?_).partrec)
+  exact Primrec.nat_rec₁ 1 (Primrec.nat_mul.comp (Primrec.succ.comp Primrec.fst) Primrec.snd)
+
 end LeanBF.Tests

@@ -347,6 +347,10 @@ The code follows Mathlib's naming conventions. The guard scripts come from
 [lean-guards](https://github.com/bangyen/lean-guards), a submodule at
 `scripts/`.
 
+No computable function is without a verified program: `partrec_iff_decimal_byte`
+gives one for each, with 8-bit cells and decimal numbers of any size. The examples
+are written by hand to be short and readable, not to fill a gap.
+
 Pull requests are welcome. To verify a program of your own, start from
 `Examples/Brainfuck/DecimalMultiplier.lean`: it joins finished parts from
 `Theory.Blocks`, `Theory.Row` and the decimal reader and printer.

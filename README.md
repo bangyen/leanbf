@@ -107,14 +107,14 @@ theorem ring_universal_iff {size : Nat} (hsize : 1 ≤ size) :
     (∀ f, Nat.Partrec f → ∃ B : Program, RingComputesFun size B f) ↔ 3 ≤ size
 ```
 
-Halting changes at the same point. With two cells or fewer, an algorithm can
-decide from the input whether a given program halts. With three it cannot, even
+Halting changes at the same point. With two cells or fewer, one algorithm decides
+for every program and input whether the program halts. With three there is none,
 though nothing bounds the cells in either case:
 
 ```lean
 theorem ring_halting_decidable_iff {size : Nat} (hsize : 1 ≤ size) :
-    (∀ B : Program, ComputablePred fun n : Nat =>
-      ∃ t, RingRunsTo .unbounded (B, blank size [n]) t) ↔ size ≤ 2
+    (ComputablePred fun c : Program × List Nat =>
+      ∃ t, RingRunsTo .unbounded (c.1, blank size c.2) t) ↔ size ≤ 2
 ```
 
 The two tapes differ only for a program that goes all the way round: one that
@@ -230,11 +230,12 @@ moves (`disp_eq_none`).
 **Not two** (`two_cell_bound`). A loop ends on a cell that holds zero, so on two
 cells it leaves one number. If the body of a loop has a loop in it, then the
 state after each round is that number and a constant, and once the number is
-large, each round either always shrinks it or always lets it grow (`tame_sem`).
+large, each round either always shrinks it or always lets it grow (`good_sem`).
 A loop that halts must shrink it. So what a program writes is at most a constant
 times its input. Put a `.` after every command and the same bound holds for the
 cells, all through the run. A run that breaks it never halts, and one that keeps
-it halts or repeats, so halting is decidable (`two_cells_halting_decidable`).
+it halts or repeats. The bound can be computed from the program, so halting is
+decidable (`two_cells_halting_decidable`).
 
 **Turing machines** (`turing_simulated`). A square of the machine's tape is a block
 of seven cells: the symbol, the state if the head is there, and scratch. One round

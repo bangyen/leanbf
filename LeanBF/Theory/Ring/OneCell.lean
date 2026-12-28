@@ -294,12 +294,13 @@ theorem oneRun_output {p : Program} {s t : Nat × List Nat × List Nat} (h : One
       · exact (ihb hM x hmem).imp id fun h => by omega
       · exact .inr (by omega)
 
-/-- What one cell can write: the input plus a constant, at most. -/
-theorem one_cell_bound (B : Program) {n : Nat} {t : RingState}
-    (h : RingRunsTo .unbounded (B, .blank 1 [n]) t) : ∀ x ∈ t.output, x ≤ n + 2 * sizeOf B := by
-  rcases oneRun_of_ring h (v := 0) (i := [n]) (o := []) rfl with ⟨v', hrun⟩
+/-- What one cell can write: the largest input plus a constant, at most. -/
+theorem one_cell_bound (B : Program) {n : Nat} {l : List Nat} {t : RingState}
+    (hl : ∀ x ∈ l, x ≤ n) (h : RingRunsTo .unbounded (B, .blank 1 l) t) :
+    ∀ x ∈ t.output, x ≤ n + 2 * sizeOf B := by
+  rcases oneRun_of_ring h (v := 0) (i := l) (o := []) rfl with ⟨v', hrun⟩
   intro x hx
-  rcases oneRun_output hrun (M := n) (fun y hy => Nat.le_of_eq (List.mem_singleton.mp hy)) x hx
+  rcases oneRun_output hrun (M := n) hl x hx
     with hmem | hle
   · cases hmem
   · dsimp only at hle
@@ -310,7 +311,8 @@ theorem not_ringComputesFun_double (B : Program) :
     ¬RingComputesFun 1 B fun n => Part.some (2 * n) := by
   intro h
   rcases ((h (2 * sizeOf B + 1)).2 _).mpr (Part.mem_some _) with ⟨t, ht, hout⟩
-  have hle := one_cell_bound B ht _ (hout ▸ List.mem_cons_self)
+  have hle : 2 * (2 * sizeOf B + 1) ≤ 2 * sizeOf B + 1 + 2 * sizeOf B := one_cell_bound B
+    (fun x hx => Nat.le_of_eq (List.mem_singleton.mp hx)) ht _ (hout ▸ List.mem_cons_self)
   omega
 
 /-- One cell does not compute every partial recursive function. -/

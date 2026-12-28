@@ -6,54 +6,67 @@ Authors: Bangyen Pham
 import LeanBF.Theory.Ring.TwoCells.Run
 import Mathlib.Data.Nat.Find
 import Mathlib.Data.Prod.Basic
+import Mathlib.Tactic.Ring
 
 /-!
-# Programs on Two Cells Are Tame
+# What Programs on Two Cells Do to Large Numbers
 
-A loop ends on a cell that holds zero. So after a loop the two cells hold one
-number between them, and what comes next depends on that number alone. This file
-shows how simple the dependence is: once the number is large, the result is
-either the same every time, or grows with it (`tame_sem`).
+Fix one cell and let the other be large. Then a program does one of two things
+(`Tame1`). Either the result is always the same, or one cell of it is fixed and
+the other grows with the input, at least in proportion. What counts as large is
+an explicit number, so all of this can be computed.
 
-The reason a loop keeps to this is `shape_sem`. The body of a loop either has no
-loop in it, and then adds constants to the cells, or it has one. In that case one
-of the two cells is the same after every round (`Cap`). If it is the current
-cell, the loop stops after one round or never. If it is the other cell, that cell
-is all that is left when the loop stops.
+A loop leaves its cell at zero, so after a loop only one number is left. That
+sorts programs into two kinds. A `Pure` program has no loop that matters, and
+subtracts a constant from each cell and then adds one (`Shift`). Any other
+program always leaves one of the cells the same (`Cap`).
 
 ## Main definitions
 
 * `pt`: A state with one cell fixed.
-* `Tame1`: Constant or growing, from some number on.
+* `Tame1`: What a program does to one large number.
 * `Tame`: The same along every line of states.
-* `Pure`: Each cell gets a growing function of one cell.
-* `Cap`: One cell is always left the same.
+* `Shift`: Subtract a constant and then add one.
+* `Pure`: Each cell is shifted.
+* `Cap`: One cell always ends the same.
+* `swapE`: What the threshold becomes in a loop.
 
 ## Theorems
 
-* `tame1_sub`: Fewer results are as tame.
+* `pt_inj`: `pt` tells its numbers apart.
+* `tame1_sub`: Fewer results are as tame, and so is a higher threshold.
 * `tame1_along`: Tame after growing is tame.
 * `tame_then`: Composition is tame.
+* `shift_monotone`: Shifts are monotone.
+* `shift_near`: Shifts change a number by at most `L`.
+* `shift_weaken`: A larger bound is a bound.
+* `shift_comp`: Shifts compose.
+* `shift_iterate`: Shifting `j` times takes away at most `j * L`.
+* `exists_iterate_low`: If a growing function ever gets low enough from `c`, it does within `c`
+  rounds.
+* `le_slope`: Close below means in proportion.
 * `tame_pure`: Pure programs are tame.
-* `pt_inj`: `pt` tells its numbers apart.
 * `pure_then`: Composition keeps programs pure.
-* `cap_then`: What comes first does not matter if the end fixes a cell.
 * `cap_then_pure`: A pure program keeps a cell fixed.
-* `act_shape`: Commands are pure, or give up.
-* `iter_cap_zero`: Loops whose body leaves the current cell at zero.
-* `iter_cap_pos`: Loops whose body leaves it at some other number.
-* `iter_cap_snd`: Loops whose body fixes the other cell.
-* `shape_sem`: Every program is pure or fixes a cell.
+* `cap_then`: What comes first does not matter if the end fixes a cell.
+* `act_shape`: Commands are pure, clear the current cell, or give up.
+* `tame1_same`: The line of results `(0, w)`.
+* `tame_act`: Commands are tame.
+* `iter_cap_zero`: If the body always leaves the current cell at zero, a loop that starts is one
+  round.
+* `iter_cap_pos`: If the body always leaves the current cell at some other number, a loop that
+  starts does not stop.
+* `iter_cap_snd`: If the body always leaves the other cell at `c`, that is all that is left when
+  the loop stops.
 * `iter_zero`: A loop ends on zero.
 * `iter_iterate`: A loop with a pure body iterates a function.
-* `tame1_iterate`: An iterated growing function is tame.
-* `tame1_countdown`: So is it when another one says when to stop.
+* `tame1_iterate`: An iterated shift is tame.
+* `tame1_countdown`: So is it when another one, started at `w`, says when to stop.
 * `iterate_swap`: Iterating a function that swaps the cells.
 * `tame1_stop`: Loops that do not start.
-* `tame_iter_straight`: Loops that end where they started.
-* `tame_iter_swap`: Loops that end on the other cell.
+* `tame_iter_straight`: Loops with a pure body that end where they started.
+* `tame_iter_swap`: Loops with a pure body that end on the other cell.
 * `tame_iter`: Loops are tame.
-* `tame_sem`: Every program is tame.
 -/
 
 namespace LeanBF
@@ -66,221 +79,290 @@ def pt : Bool × Nat → Nat → Cells2
   | (true, c), v => (v, c)
   | (false, c), v => (c, v)
 
-/-- From some number on, the result is always the same, or it lies on one line
-    and grows. -/
-def Tame1 (R : Nat → Option Cells2 → Prop) : Prop :=
-  ∃ K, (∃ q, ∀ w ≥ K, ∀ r, R w r → r = none ∨ r = some q) ∨
-    ∃ l, (∀ w ≥ K, ∀ r, R w r → ∃ v, r = some (pt l v)) ∧
-      ∀ w w' v v', K ≤ w → w ≤ w' → R w (some (pt l v)) → R w' (some (pt l v')) → v ≤ v'
+/-- From `D` on, the result is always the same, or it lies on one line and grows
+    at least in proportion. -/
+def Tame1 (D : Nat) (R : Nat → Option Cells2 → Prop) : Prop :=
+  (∃ q : Cells2, q.1 ≤ D ∧ q.2 ≤ D ∧ ∀ w ≥ D, ∀ r, R w r → r = none ∨ r = some q) ∨
+    ∃ l : Bool × Nat, l.2 ≤ D ∧
+      (∀ w ≥ D, ∀ r, R w r → ∃ v, r = some (pt l v) ∧ w ≤ D * (v + 1)) ∧
+      ∀ w w' v v', D ≤ w → w ≤ w' → R w (some (pt l v)) → R w' (some (pt l v')) → v ≤ v'
 
-/-- Tame along every line of states. -/
-def Tame (S : Rel Cells2) : Prop := ∀ l, Tame1 fun w => S (pt l w)
+/-- Tame along every line of states with the fixed cell at most `N`. -/
+def Tame (D N : Nat) (S : Rel Cells2) : Prop := ∀ l, l.2 ≤ N → Tame1 D fun w => S (pt l w)
 
 /-- `pt` tells its numbers apart. -/
 theorem pt_inj {l : Bool × Nat} {v v' : Nat} (h : pt l v = pt l v') : v = v' := by
   rcases l with ⟨_ | _, c⟩ <;> cases h <;> rfl
 
-/-- Fewer results are as tame. -/
-theorem tame1_sub {R R' : Nat → Option Cells2 → Prop} (K₀ : Nat)
-    (h : ∀ w ≥ K₀, ∀ r, R' w r → R w r) (hR : Tame1 R) : Tame1 R' := by
-  rcases hR with ⟨K, ⟨q, hq⟩ | ⟨l, hl, hmono⟩⟩
-  · exact ⟨max K K₀, .inl ⟨q, fun w hw r hr => hq w (by omega) r (h w (by omega) r hr)⟩⟩
-  · exact ⟨max K K₀, .inr ⟨l, fun w hw r hr => hl w (by omega) r (h w (by omega) r hr),
-      fun w w' v v' hw hle hr hr' => hmono w w' v v' (by omega) hle (h w (by omega) _ hr)
-        (h w' (by omega) _ hr')⟩⟩
+variable {D E N : Nat}
 
-/-- Tame after growing is tame. Either the numbers get large enough, or they
-    stop growing. -/
-theorem tame1_along {Q : Nat → Option Cells2 → Prop} (hQ : Tame1 Q)
-    (hf : ∀ v r r', Q v r → Q v r' → r = r') {V : Nat → Nat → Prop} (K : Nat)
-    (hV : ∀ w w' v v', K ≤ w → w ≤ w' → V w v → V w' v' → v ≤ v') :
-    Tame1 fun w r => ∃ v, V w v ∧ Q v r := by
-  rcases hQ with ⟨K', hQ⟩
-  by_cases hbig : ∃ w v, K ≤ w ∧ V w v ∧ K' ≤ v
-  · rcases hbig with ⟨w₀, v₀, hw₀, hv₀, hle₀⟩
-    have hge : ∀ w ≥ w₀, ∀ v, V w v → K' ≤ v := fun w hw v hv =>
-      Nat.le_trans hle₀ (hV w₀ w v₀ v hw₀ hw hv₀ hv)
-    refine ⟨w₀, hQ.imp ?_ ?_⟩
-    · rintro ⟨q, hq⟩
-      exact ⟨q, fun w hw r ⟨v, hv, hr⟩ => hq v (hge w hw v hv) r hr⟩
-    · rintro ⟨l, hl, hmono⟩
-      refine ⟨l, fun w hw r ⟨v, hv, hr⟩ => hl v (hge w hw v hv) r hr, ?_⟩
-      rintro w w' a a' hw hle ⟨v, hv, hr⟩ ⟨v', hv', hr'⟩
-      exact hmono v v' a a' (hge w hw v hv) (hV w w' v v' (by omega) hle hv hv') hr hr'
-  · -- The numbers stay small, so there is a largest one, and it stays.
-    by_cases hne : ∃ m w v, K ≤ w ∧ V w v ∧ v + m = K'
-    · classical
-      rcases Nat.find_spec hne with ⟨w₀, v₀, hw₀, hv₀, hsum⟩
-      have heq : ∀ w ≥ w₀, ∀ v, V w v → v = v₀ := fun w hw v hv => by
-        have hle := hV w₀ w v₀ v hw₀ hw hv₀ hv
-        have hlt : v < K' := Nat.lt_of_not_le fun h => hbig ⟨w, v, by omega, hv, h⟩
-        have hmin := Nat.find_min' hne ⟨w, v, by omega, hv, Nat.add_sub_cancel' (Nat.le_of_lt hlt)⟩
-        omega
-      refine ⟨w₀, .inl ?_⟩
-      by_cases hq : ∃ q, Q v₀ (some q)
-      · rcases hq with ⟨q, hq⟩
-        refine ⟨q, fun w hw r ⟨v, hv, hr⟩ => .inr ?_⟩
-        rw [heq w hw v hv] at hr
-        exact hf _ _ _ hr hq
-      · refine ⟨(0, 0), fun w hw r ⟨v, hv, hr⟩ => .inl ?_⟩
-        rw [heq w hw v hv] at hr
-        cases r with
-        | none => rfl
-        | some q => exact absurd ⟨q, hr⟩ hq
-    · refine ⟨K, .inl ⟨(0, 0), fun w hw r ⟨v, hv, _⟩ => absurd ?_ hne⟩⟩
-      have hlt : v < K' := Nat.lt_of_not_le fun h => hbig ⟨w, v, hw, hv, h⟩
-      exact ⟨K' - v, w, v, hw, hv, by omega⟩
+/-- Fewer results are as tame, and so is a higher threshold. -/
+theorem tame1_sub {R R' : Nat → Option Cells2 → Prop} (hDE : D ≤ E)
+    (h : ∀ w ≥ E, ∀ r, R' w r → R w r) (hR : Tame1 D R) : Tame1 E R' := by
+  rcases hR with ⟨q, h1, h2, hq⟩ | ⟨l, h2, hl, hmono⟩
+  · exact .inl ⟨q, Nat.le_trans h1 hDE, Nat.le_trans h2 hDE, fun w hw r hr =>
+      hq w (Nat.le_trans hDE hw) r (h w hw r hr)⟩
+  · refine .inr ⟨l, Nat.le_trans h2 hDE, fun w hw r hr => ?_, fun w w' v v' hw hle hr hr' =>
+      hmono w w' v v' (Nat.le_trans hDE hw) hle (h w hw _ hr)
+        (h w' (Nat.le_trans hw hle) _ hr')⟩
+    rcases hl w (Nat.le_trans hDE hw) r (h w hw r hr) with ⟨v, hv, hle⟩
+    exact ⟨v, hv, Nat.le_trans hle (Nat.mul_le_mul_right _ hDE)⟩
+
+/-- Tame after growing is tame. -/
+theorem tame1_along {Q : Nat → Option Cells2 → Prop} (hQ : Tame1 D Q) {V : Nat → Nat → Prop}
+    {K G : Nat} (hV : ∀ w w' v v', K ≤ w → w ≤ w' → V w v → V w' v' → v ≤ v')
+    (hG : ∀ w v, K ≤ w → V w v → w ≤ G * (v + 1)) (hK : K ≤ E) (hD : D ≤ E)
+    (hE : G * (D + 1) + 1 ≤ E) : Tame1 E fun w r => ∃ v, V w v ∧ Q v r := by
+  have hlarge : ∀ w ≥ E, ∀ v, V w v → D ≤ v := fun w hw v hv => by
+    have h := hG w v (Nat.le_trans hK hw) hv
+    have hlt : G * (D + 1) < G * (v + 1) := by omega
+    exact Nat.le_of_succ_le_succ (Nat.le_of_lt (Nat.lt_of_mul_lt_mul_left hlt))
+  rcases hQ with ⟨q, h1, h2, hq⟩ | ⟨l, h2, hl, hmono⟩
+  · exact .inl ⟨q, Nat.le_trans h1 hD, Nat.le_trans h2 hD, fun w hw r ⟨v, hv, hr⟩ =>
+      hq v (hlarge w hw v hv) r hr⟩
+  · refine .inr ⟨l, Nat.le_trans h2 hD, ?_, ?_⟩
+    · rintro w hw r ⟨v, hv, hr⟩
+      rcases hl v (hlarge w hw v hv) r hr with ⟨u, hu, hle⟩
+      refine ⟨u, hu, ?_⟩
+      calc w ≤ G * (v + 1) := hG w v (Nat.le_trans hK hw) hv
+        _ ≤ G * (D * (u + 1) + (u + 1)) := Nat.mul_le_mul_left G (by omega)
+        _ = G * (D + 1) * (u + 1) := by ring
+        _ ≤ E * (u + 1) := Nat.mul_le_mul_right _ (by omega)
+    · rintro w w' a a' hw hle ⟨v, hv, hr⟩ ⟨v', hv', hr'⟩
+      exact hmono v v' a a' (hlarge w hw v hv) (hV w w' v v' (Nat.le_trans hK hw) hle hv hv')
+        hr hr'
 
 /-- Composition is tame. -/
-theorem tame_then {R S : Rel Cells2} (hR : Tame R) (hS : Tame S) (hf : Functional S) :
-    Tame (Then R S) := by
-  intro l
-  rcases hR l with ⟨K, ⟨q, hq⟩ | ⟨l', hl, hmono⟩⟩
-  · refine ⟨K, .inl ?_⟩
-    by_cases h : ∃ q', S q (some q')
+theorem tame_then {R S : Rel Cells2} {D' : Nat} (hR : Tame D N R) (hS : Tame D' D S)
+    (hlin : ∀ q q' : Cells2, q.1 ≤ D → q.2 ≤ D → S q (some q') → q'.1 ≤ E ∧ q'.2 ≤ E)
+    (hf : Functional S) (hD : D ≤ E) (hD' : D' ≤ E) (hE : D * (D' + 1) + 1 ≤ E) :
+    Tame E N (Then R S) := by
+  intro l hlN
+  rcases hR l hlN with ⟨q, h1, h2, hq⟩ | ⟨l', h2, hl, hmono⟩
+  · by_cases h : ∃ q', S q (some q')
     · rcases h with ⟨q', hq'⟩
-      refine ⟨q', fun w hw r hr => ?_⟩
+      have hb := hlin q q' h1 h2 hq'
+      refine .inl ⟨q', hb.1, hb.2, fun w hw r hr => ?_⟩
       rcases hr with ⟨_, rfl⟩ | ⟨t, ht, hr⟩
       · exact .inl rfl
-      · rcases hq w hw _ ht with h | h <;> cases h
+      · rcases hq w (Nat.le_trans hD hw) _ ht with h | h <;> cases h
         exact .inr (hf _ _ _ hr hq')
-    · refine ⟨(0, 0), fun w hw r hr => .inl ?_⟩
+    · refine .inl ⟨(0, 0), Nat.zero_le _, Nat.zero_le _, fun w hw r hr => .inl ?_⟩
       rcases hr with ⟨_, rfl⟩ | ⟨t, ht, hr⟩
       · rfl
-      · rcases hq w hw _ ht with h' | h' <;> cases h'
+      · rcases hq w (Nat.le_trans hD hw) _ ht with h' | h' <;> cases h'
         cases r with
         | none => rfl
         | some q' => exact absurd ⟨q', hr⟩ h
-  · refine tame1_sub K (fun w hw r hr => ?_) (tame1_along (hS l') (fun _ => hf _) K
-      (V := fun w v => R (pt l w) (some (pt l' v))) hmono)
-    rcases hr with ⟨hr, _⟩ | ⟨t, ht, hr⟩
-    · rcases hl w hw _ hr with ⟨_, h⟩
-      cases h
-    · rcases hl w hw _ ht with ⟨v, h⟩
-      cases h
-      exact ⟨v, ht, hr⟩
+  · refine tame1_sub (Nat.le_refl E) (fun w hw r hr => ?_) (tame1_along (hS l' h2)
+      (V := fun w v => R (pt l w) (some (pt l' v))) hmono (fun w v hw hv => ?_) hD hD' hE)
+    · rcases hr with ⟨hr, _⟩ | ⟨t, ht, hr⟩
+      · rcases hl w (Nat.le_trans hD hw) _ hr with ⟨_, h, _⟩
+        cases h
+      · rcases hl w (Nat.le_trans hD hw) _ ht with ⟨v, h, _⟩
+        cases h
+        exact ⟨v, ht, hr⟩
+    · rcases hl w hw _ hv with ⟨v', h, hle⟩
+      rwa [pt_inj (Option.some.inj h)]
 
-/-- Each cell gets a growing function of one cell, which adds at most a
-    constant. -/
-def Pure (B : Rel Cells2) : Prop :=
-  ∃ (f g : Nat → Nat) (L : Nat), Monotone f ∧ Monotone g ∧ (∀ v, f v ≤ v + L) ∧
-    (∀ v, g v ≤ v + L) ∧ ((∀ x y r, B (x, y) r → r = some (f x, g y)) ∨
-      ∀ x y r, B (x, y) r → r = some (f y, g x))
+/-- Subtract a constant and then add one, both at most `L`. -/
+def Shift (L : Nat) (f : Nat → Nat) : Prop := ∃ a ≤ L, ∃ b ≤ L, ∀ v, f v = v - a + b
 
-/-- One cell is always left the same. -/
-def Cap (B : Rel Cells2) : Prop :=
-  ∃ c, (∀ s q, B s (some q) → q.1 = c) ∨ ∀ s q, B s (some q) → q.2 = c
+section Shift
+
+variable {L L' : Nat} {f g : Nat → Nat}
+
+/-- Shifts are monotone. -/
+theorem shift_monotone (h : Shift L f) : Monotone f := by
+  rcases h with ⟨a, _, b, _, h⟩
+  intro v w hle
+  rw [h, h]
+  omega
+
+/-- Shifts change a number by at most `L`. -/
+theorem shift_near (h : Shift L f) (v : Nat) : f v ≤ v + L ∧ v ≤ f v + L := by
+  rcases h with ⟨a, ha, b, hb, h⟩
+  rw [h]
+  omega
+
+/-- A larger bound is a bound. -/
+theorem shift_weaken (h : Shift L f) (hle : L ≤ L') : Shift L' f := by
+  rcases h with ⟨a, ha, b, hb, h⟩
+  exact ⟨a, Nat.le_trans ha hle, b, Nat.le_trans hb hle, h⟩
+
+/-- Shifts compose. -/
+theorem shift_comp (hf : Shift L f) (hg : Shift L' g) : Shift (L + L') (f ∘ g) := by
+  rcases hf with ⟨a, ha, b, hb, hf⟩
+  rcases hg with ⟨a', ha', b', hb', hg⟩
+  rcases Nat.le_total a b' with h | h
+  · exact ⟨a', by omega, b' - a + b, by omega, fun v => by
+      change f (g v) = _; rw [hf, hg]; omega⟩
+  · exact ⟨a' + (a - b'), by omega, b, by omega, fun v => by
+      change f (g v) = _; rw [hf, hg]; omega⟩
+
+/-- Shifting `j` times takes away at most `j * L`. -/
+theorem shift_iterate (h : Shift L f) (v : Nat) : ∀ j, v ≤ f^[j] v + j * L
+  | 0 => Nat.le_add_right v _
+  | j + 1 => by
+      have h1 := shift_iterate h v j
+      have h2 := (shift_near h (f^[j] v)).2
+      rw [Function.iterate_succ_apply', Nat.succ_mul]
+      omega
+
+end Shift
+
+/-- If a growing function ever gets low enough from `c`, it does within `c`
+    rounds. -/
+theorem exists_iterate_low {φ : Nat → Nat} (hφ : Monotone φ) {P : Nat → Prop}
+    (hP : ∀ v w, v ≤ w → P w → P v) : ∀ (c i : Nat), P (φ^[i] c) → ∃ j ≤ c, P (φ^[j] c) := by
+  intro c
+  induction c using Nat.strong_induction_on with
+  | _ c ih =>
+      intro i hi
+      by_cases hle : c ≤ φ c
+      · have h : φ^[0] c ≤ φ^[i] c := hφ.monotone_iterate_of_le_map hle (Nat.zero_le i)
+        exact ⟨0, Nat.zero_le _, hP _ _ h hi⟩
+      · cases i with
+        | zero => exact ⟨0, Nat.zero_le _, hi⟩
+        | succ i =>
+            rcases ih (φ c) (Nat.lt_of_not_le hle) i hi with ⟨j, hj, h⟩
+            exact ⟨j + 1, by omega, h⟩
+
+/-- Each cell is shifted. -/
+def Pure (L : Nat) (B : Rel Cells2) : Prop :=
+  ∃ f g : Nat → Nat, Shift L f ∧ Shift L g ∧ ((∀ x y r, B (x, y) r → r = some (f x, g y)) ∨
+    ∀ x y r, B (x, y) r → r = some (f y, g x))
+
+/-- One cell always ends the same. -/
+def Cap (L : Nat) (B : Rel Cells2) : Prop :=
+  ∃ c ≤ L, (∀ s q, B s (some q) → q.1 = c) ∨ ∀ s q, B s (some q) → q.2 = c
+
+/-- Close below means in proportion. -/
+theorem le_slope {v w : Nat} (h : w ≤ v + D) (hE : D + 1 ≤ E) : w ≤ E * (v + 1) :=
+  calc w ≤ v + D := h
+    _ ≤ (D + 1) * (v + 1) := by
+      rw [show (D + 1) * (v + 1) = v + D + (D * v + 1) by ring]; exact Nat.le_add_right _ _
+    _ ≤ E * (v + 1) := Nat.mul_le_mul_right _ hE
 
 /-- Pure programs are tame. -/
-theorem tame_pure {B : Rel Cells2} (h : Pure B) : Tame B := by
-  rcases h with ⟨f, g, _, hf, hg, _, _, h | h⟩ <;> rintro ⟨_ | _, c⟩
-  · refine ⟨0, .inr ⟨(false, f c), fun w _ r hr => ⟨g w, h _ _ _ hr⟩, ?_⟩⟩
-    intro w w' v v' _ hle hr hr'
-    cases h _ _ _ hr
-    cases h _ _ _ hr'
-    exact hg hle
-  · refine ⟨0, .inr ⟨(true, g c), fun w _ r hr => ⟨f w, h _ _ _ hr⟩, ?_⟩⟩
-    intro w w' v v' _ hle hr hr'
-    cases h _ _ _ hr
-    cases h _ _ _ hr'
-    exact hf hle
-  · refine ⟨0, .inr ⟨(true, g c), fun w _ r hr => ⟨f w, h _ _ _ hr⟩, ?_⟩⟩
-    intro w w' v v' _ hle hr hr'
-    cases h _ _ _ hr
-    cases h _ _ _ hr'
-    exact hf hle
-  · refine ⟨0, .inr ⟨(false, f c), fun w _ r hr => ⟨g w, h _ _ _ hr⟩, ?_⟩⟩
-    intro w w' v v' _ hle hr hr'
-    cases h _ _ _ hr
-    cases h _ _ _ hr'
-    exact hg hle
+theorem tame_pure {B : Rel Cells2} (h : Pure D B) (hN : N ≤ D) (hE : 2 * D + 1 ≤ E) :
+    Tame E N B := by
+  have hline : ∀ (l : Bool × Nat) (R : Nat → Option Cells2 → Prop) (f : Nat → Nat), Shift D f →
+      l.2 ≤ E → (∀ w r, R w r → r = some (pt l (f w))) → Tame1 E R := by
+    intro l R f hf hl hR
+    refine .inr ⟨l, hl, fun w _ r hr => ⟨f w, hR w r hr, le_slope (shift_near hf w).2 (by omega)⟩,
+      fun w w' v v' _ hle hr hr' => ?_⟩
+    rw [pt_inj (Option.some.inj (hR _ _ hr)), pt_inj (Option.some.inj (hR _ _ hr'))]
+    exact shift_monotone hf hle
+  have hle : ∀ (f : Nat → Nat) (c : Nat), Shift D f → c ≤ N → f c ≤ E := fun f c hf hc => by
+    have := (shift_near hf c).1
+    omega
+  rcases h with ⟨f, g, hf, hg, h | h⟩ <;> rintro ⟨_ | _, c⟩ hc
+  · exact hline (false, f c) _ g hg (hle f c hf hc) fun w r hr => h _ _ _ hr
+  · exact hline (true, g c) _ f hf (hle g c hg hc) fun w r hr => h _ _ _ hr
+  · exact hline (true, g c) _ f hf (hle g c hg hc) fun w r hr => h _ _ _ hr
+  · exact hline (false, f c) _ g hg (hle f c hf hc) fun w r hr => h _ _ _ hr
 
 /-- Composition keeps programs pure. -/
-theorem pure_then {R S : Rel Cells2} (hR : Pure R) (hS : Pure S) : Pure (Then R S) := by
-  rcases hR with ⟨f, g, L, hf, hg, hfL, hgL, hR⟩
-  rcases hS with ⟨f', g', L', hf', hg', hfL', hgL', hS⟩
-  have hbound : ∀ (a b : Nat → Nat), (∀ v, a v ≤ v + L') → (∀ v, b v ≤ v + L) →
-      ∀ v, (a ∘ b) v ≤ v + (L + L') := fun a b ha hb v =>
-    Nat.le_trans (ha (b v)) (by have := hb v; omega)
+theorem pure_then {R S : Rel Cells2} {L L' : Nat} (hR : Pure L R) (hS : Pure L' S) :
+    Pure (L' + L) (Then R S) := by
+  rcases hR with ⟨f, g, hf, hg, hR⟩
+  rcases hS with ⟨f', g', hf', hg', hS⟩
   have hnone : ∀ {x y}, ¬R (x, y) none := fun h => by
     rcases hR with hR | hR <;> cases hR _ _ _ h
   rcases hR with hR | hR <;> rcases hS with hS | hS
-  · refine ⟨f' ∘ f, g' ∘ g, L + L', hf'.comp hf, hg'.comp hg, hbound _ _ hfL' hfL, hbound _ _ hgL'
-    hgL,
-      .inl ?_⟩
+  · refine ⟨f' ∘ f, g' ∘ g, shift_comp hf' hf, shift_comp hg' hg, .inl ?_⟩
     rintro x y r (⟨h, _⟩ | ⟨t, h, hr⟩)
     · exact absurd h hnone
     · cases hR _ _ _ h; exact hS _ _ _ hr
-  · refine ⟨f' ∘ g, g' ∘ f, L + L', hf'.comp hg, hg'.comp hf, hbound _ _ hfL' hgL, hbound _ _ hgL'
-    hfL,
-      .inr ?_⟩
+  · refine ⟨f' ∘ g, g' ∘ f, shift_comp hf' hg, shift_comp hg' hf, .inr ?_⟩
     rintro x y r (⟨h, _⟩ | ⟨t, h, hr⟩)
     · exact absurd h hnone
     · cases hR _ _ _ h; exact hS _ _ _ hr
-  · refine ⟨f' ∘ f, g' ∘ g, L + L', hf'.comp hf, hg'.comp hg, hbound _ _ hfL' hfL, hbound _ _ hgL'
-    hgL,
-      .inr ?_⟩
+  · refine ⟨f' ∘ f, g' ∘ g, shift_comp hf' hf, shift_comp hg' hg, .inr ?_⟩
     rintro x y r (⟨h, _⟩ | ⟨t, h, hr⟩)
     · exact absurd h hnone
     · cases hR _ _ _ h; exact hS _ _ _ hr
-  · refine ⟨f' ∘ g, g' ∘ f, L + L', hf'.comp hg, hg'.comp hf, hbound _ _ hfL' hgL, hbound _ _ hgL'
-    hfL,
-      .inl ?_⟩
+  · refine ⟨f' ∘ g, g' ∘ f, shift_comp hf' hg, shift_comp hg' hf, .inl ?_⟩
     rintro x y r (⟨h, _⟩ | ⟨t, h, hr⟩)
     · exact absurd h hnone
     · cases hR _ _ _ h; exact hS _ _ _ hr
 
 /-- A pure program keeps a cell fixed. -/
-theorem cap_then_pure {R S : Rel Cells2} (hR : Cap R) (hS : Pure S) : Cap (Then R S) := by
-  rcases hS with ⟨f, g, _, _, _, _, _, hS | hS⟩ <;> rcases hR with ⟨c, hR | hR⟩
-  · refine ⟨f c, .inl ?_⟩
+theorem cap_then_pure {R S : Rel Cells2} {L L' : Nat} (hR : Cap L R) (hS : Pure L' S) :
+    Cap (L' + L) (Then R S) := by
+  have hle : ∀ (f : Nat → Nat) (c : Nat), Shift L' f → c ≤ L → f c ≤ L' + L := fun f c hf hc => by
+    have := (shift_near hf c).1
+    omega
+  rcases hS with ⟨f, g, hf, hg, hS | hS⟩ <;> rcases hR with ⟨c, hc, hR | hR⟩
+  · refine ⟨f c, hle f c hf hc, .inl ?_⟩
     rintro s q (⟨_, h⟩ | ⟨t, h, hr⟩)
     · cases h
     · cases hS _ _ _ hr; rw [← hR _ _ h]
-  · refine ⟨g c, .inr ?_⟩
+  · refine ⟨g c, hle g c hg hc, .inr ?_⟩
     rintro s q (⟨_, h⟩ | ⟨t, h, hr⟩)
     · cases h
     · cases hS _ _ _ hr; rw [← hR _ _ h]
-  · refine ⟨g c, .inr ?_⟩
+  · refine ⟨g c, hle g c hg hc, .inr ?_⟩
     rintro s q (⟨_, h⟩ | ⟨t, h, hr⟩)
     · cases h
     · cases hS _ _ _ hr; rw [← hR _ _ h]
-  · refine ⟨f c, .inl ?_⟩
+  · refine ⟨f c, hle f c hf hc, .inl ?_⟩
     rintro s q (⟨_, h⟩ | ⟨t, h, hr⟩)
     · cases h
     · cases hS _ _ _ hr; rw [← hR _ _ h]
 
 /-- What comes first does not matter if the end fixes a cell. -/
-theorem cap_then {R S : Rel Cells2} (hS : Cap S) : Cap (Then R S) := by
-  rcases hS with ⟨c, hS⟩
-  refine ⟨c, hS.imp ?_ ?_⟩ <;> rintro hS s q (⟨_, h⟩ | ⟨t, _, hr⟩)
+theorem cap_then {R S : Rel Cells2} {L : Nat} (hS : Cap L S) : Cap L (Then R S) := by
+  rcases hS with ⟨c, hc, hS⟩
+  refine ⟨c, hc, hS.imp ?_ ?_⟩ <;> rintro hS s q (⟨_, h⟩ | ⟨t, _, hr⟩)
   · cases h
   · exact hS _ _ hr
   · cases h
   · exact hS _ _ hr
 
-/-- Commands are pure, or give up. -/
+/-- Commands are pure, clear the current cell, or give up. -/
 theorem act_shape (z : Bool) {c : Instruction} (hc : ∀ b, c ≠ .loop b) :
-    Pure (fun s r => r = act z c s) ∨ ∀ s r, r = act z c s → r = none := by
-  have hid : ∀ v : Nat, id v ≤ v + 1 := fun v => Nat.le_succ v
-  have hsub : Monotone fun v : Nat => v - 1 := fun _ _ h => Nat.sub_le_sub_right h 1
-  have hadd : Monotone fun v : Nat => v + 1 := fun _ _ h => Nat.succ_le_succ h
+    Pure 1 (fun s r => r = act z c s) ∨ (∀ s, act z c s = some (0, s.2)) ∨
+      ∀ s, act z c s = none := by
+  have hid : Shift 1 id := ⟨0, Nat.zero_le _, 0, Nat.zero_le _, fun _ => rfl⟩
   cases c with
   | loop b => exact absurd rfl (hc b)
-  | inc_ptr | dec_ptr =>
-      exact .inl ⟨id, id, 1, monotone_id, monotone_id, hid, hid, .inr fun _ _ _ h => h⟩
+  | inc_ptr | dec_ptr => exact .inl ⟨id, id, hid, hid, .inr fun _ _ _ h => h⟩
+  | write => exact .inl ⟨id, id, hid, hid, .inl fun _ _ _ h => h⟩
   | inc_val =>
-      exact .inl ⟨_, id, 1, hadd, monotone_id, fun _ => Nat.le_refl _, hid, .inl fun _ _ _ h => h⟩
-  | dec_val =>
-      exact .inl ⟨_, id, 1, hsub, monotone_id, fun v => (by omega : v - 1 ≤ v + 1), hid,
+      exact .inl ⟨fun v => v + 1, id, ⟨0, Nat.zero_le _, 1, Nat.le_refl _, fun _ => rfl⟩, hid,
         .inl fun _ _ _ h => h⟩
-  | write => exact .inl ⟨id, id, 1, monotone_id, monotone_id, hid, hid, .inl fun _ _ _ h => h⟩
+  | dec_val =>
+      exact .inl ⟨fun v => v - 1, id, ⟨1, Nat.le_refl _, 0, Nat.zero_le _, fun _ => rfl⟩, hid,
+        .inl fun _ _ _ h => h⟩
   | read =>
       cases z with
-      | true =>
-          exact .inl ⟨fun _ => 0, id, 1, monotone_const, monotone_id, fun _ => Nat.zero_le _, hid,
-            .inl fun _ _ _ h => h⟩
-      | false => exact .inr fun _ _ h => h
+      | true => exact .inr (.inl fun _ => rfl)
+      | false => exact .inr (.inr fun _ => rfl)
+
+/-- The line of results `(0, w)`. -/
+theorem tame1_same {R : Nat → Option Cells2 → Prop} (hE : 1 ≤ E)
+    (h : ∀ w r, R w r → r = some (0, w)) : Tame1 E R := by
+  refine .inr ⟨(false, 0), Nat.zero_le _, fun w _ r hr => ⟨w, h w r hr, ?_⟩,
+    fun w w' v v' _ hle hr hr' => ?_⟩
+  · exact le_slope (Nat.le_refl w) hE
+  · cases h _ _ hr
+    cases h _ _ hr'
+    exact hle
+
+/-- Commands are tame. -/
+theorem tame_act (z : Bool) {c : Instruction} (hc : ∀ b, c ≠ .loop b) (hE : 2 * N + 3 ≤ E) :
+    Tame E N fun s r => r = act z c s := by
+  rcases act_shape z hc with ⟨f, g, hf, hg, h⟩ | h | h
+  · exact tame_pure (D := N + 1) ⟨f, g, shift_weaken hf (by omega), shift_weaken hg (by omega), h⟩
+      (by omega) (by omega)
+  · rintro ⟨_ | _, c'⟩ hc'
+    · exact tame1_same (by omega) fun w r hr => hr.trans (h _)
+    · exact .inl ⟨(0, c'), Nat.zero_le _, Nat.le_trans hc' (by omega), fun w _ r hr =>
+        .inr (hr.trans (h _))⟩
+  · exact fun l _ => .inl ⟨(0, 0), Nat.zero_le _, Nat.zero_le _, fun w _ r hr =>
+      .inl (hr.trans (h _))⟩
 
 variable {B : Rel Cells2}
 
@@ -329,26 +411,6 @@ theorem iter_zero {s q : Cells2} (h : Iter Prod.fst B s (some q)) : q.1 = 0 := b
   | quit => cases hr
   | next _ _ _ ih => exact ih hr
 
-/-- Every program is pure or fixes a cell. -/
-theorem shape_sem (z : Bool) (p : Program) :
-    Pure (Sem Prod.fst (act z) p) ∨ Cap (Sem Prod.fst (act z) p) := by
-  induction p using program_induct with
-  | nil =>
-      refine .inl ⟨id, id, 0, monotone_id, monotone_id, fun _ => Nat.le_refl _,
-        fun _ => Nat.le_refl _, .inl fun _ _ _ h => ?_⟩
-      rwa [Sem] at h
-  | cmd c rest hc ih =>
-      rw [sem_cons hc]
-      rcases ih with ih | ih
-      · rcases act_shape z hc with h | h
-        · exact .inl (pure_then h ih)
-        · refine .inr (cap_then_pure ⟨0, .inl fun s q hq => ?_⟩ ih)
-          cases h _ _ hq
-      · exact .inr (cap_then ih)
-  | loop b rest _ ih =>
-      rw [Sem]
-      exact .inr (ih.elim (cap_then_pure ⟨0, .inl fun _ _ => iter_zero⟩) cap_then)
-
 /-- A loop with a pure body iterates a function. -/
 theorem iter_iterate {T : Cells2 → Cells2} (hB : ∀ s r, B s r → r = some (T s)) {s : Cells2}
     {r : Option Cells2} (h : Iter Prod.fst B s r) :
@@ -364,32 +426,64 @@ theorem iter_iterate {T : Cells2 → Cells2} (hB : ∀ s r, B s r → r = some (
       | zero => exact h0
       | succ j => exact hlt j (by omega)
 
-/-- An iterated growing function is tame. -/
-theorem tame1_iterate {ψ : Nat → Nat} (hψ : Monotone ψ) (c : Nat) :
-    Tame1 fun j r => r = some (0, ψ^[j] c) := by
-  rcases Nat.le_total c (ψ c) with h | h
-  · refine ⟨0, .inr ⟨(false, 0), fun w _ r hr => ⟨_, hr⟩, fun w w' v v' _ hle hr hr' => ?_⟩⟩
+/-- An iterated shift is tame. -/
+theorem tame1_iterate {ψ : Nat → Nat} (hψ : Shift D ψ) {c : Nat} (hE : c + D + 1 ≤ E) :
+    Tame1 E fun j r => r = some (0, ψ^[j] c) := by
+  have hmono := shift_monotone hψ
+  rcases hψ with ⟨a, _, b, hb, h⟩
+  rcases Nat.lt_or_ge a b with hab | hab
+  · -- Every round adds something.
+    have hgrow : ∀ j, j ≤ ψ^[j] c := fun j => by
+      induction j with
+      | zero => exact Nat.zero_le _
+      | succ j ih => rw [Function.iterate_succ_apply', h]; omega
+    refine .inr ⟨(false, 0), Nat.zero_le _, fun w _ r hr => ⟨_, hr,
+      le_slope (D := 0) (hgrow w) (by omega)⟩,
+      fun w w' v v' _ hle hr hr' => ?_⟩
     cases hr
     cases hr'
-    exact hψ.monotone_iterate_of_le_map h hle
-  · classical
-    have hex : ∃ v j, ψ^[j] c = v := ⟨c, 0, rfl⟩
-    rcases Nat.find_spec hex with ⟨j₀, hj₀⟩
-    refine ⟨j₀, .inl ⟨(0, ψ^[j₀] c), fun j hj r hr => .inr ?_⟩⟩
-    have hle : ψ^[j] c ≤ ψ^[j₀] c := hψ.antitone_iterate_of_map_le h hj
-    have hmin := Nat.find_min' hex ⟨j, rfl⟩
-    rw [hr, show ψ^[j] c = ψ^[j₀] c by omega]
+    exact hmono.monotone_iterate_of_le_map (by rw [h]; omega) hle
+  · -- After `c + 1` rounds nothing changes.
+    have hfix : ∀ j c, c < j → ψ (ψ^[j] c) = ψ^[j] c := by
+      intro j
+      induction j with
+      | zero => exact fun c hc => absurd hc (Nat.not_lt_zero _)
+      | succ j ih =>
+          intro c hc
+          rw [Function.iterate_succ_apply]
+          by_cases hlt : ψ c < c
+          · exact ih _ (by omega)
+          · have hψc : ψ (ψ c) = ψ c := by rw [h c] at hlt ⊢; rw [h]; omega
+            rw [Function.iterate_fixed hψc j]
+            exact hψc
+    have hle : ∀ j, ψ^[j] c ≤ c + D := fun j => by
+      induction j with
+      | zero => exact Nat.le_add_right _ _
+      | succ j ih => rw [Function.iterate_succ_apply', h]; omega
+    have hsame : ∀ j ≥ c + 1, ψ^[j] c = ψ^[c + 1] c := fun j hj => by
+      induction j, hj using Nat.le_induction with
+      | base => rfl
+      | succ j hj ih => rw [Function.iterate_succ_apply', hfix j c hj, ih]
+    refine .inl ⟨(0, ψ^[c + 1] c), Nat.zero_le _, Nat.le_trans (hle _) (by omega),
+      fun w hw r hr => .inr ?_⟩
+    rw [hr, hsame w (by omega)]
 
 /-- So is it when another one, started at `w`, says when to stop. -/
-theorem tame1_countdown {φ ψ : Nat → Nat} (hφ : Monotone φ) (hψ : Monotone ψ) (c : Nat) :
-    Tame1 fun w r => ∃ j, (φ^[j] w = 0 ∧ ∀ i < j, φ^[i] w ≠ 0) ∧ r = some (0, ψ^[j] c) := by
-  refine tame1_along (tame1_iterate hψ c) (fun _ _ _ h h' => h.trans h'.symm) 0
-    (V := fun w j => φ^[j] w = 0 ∧ ∀ i < j, φ^[i] w ≠ 0) ?_
-  intro w w' j j' _ hle hj hj'
-  refine Nat.le_of_not_lt fun hlt => hj.2 j' hlt ?_
-  have h := hφ.iterate j' hle
-  rw [hj'.1] at h
-  exact Nat.le_zero.mp h
+theorem tame1_countdown {φ ψ : Nat → Nat} (hφ : Shift D φ) (hψ : Shift D ψ) {c : Nat}
+    (hE : D * (c + D + 1 + 1) + (c + D + 1) + 1 ≤ E) :
+    Tame1 E fun w r => ∃ j, (φ^[j] w = 0 ∧ ∀ i < j, φ^[i] w ≠ 0) ∧ r = some (0, ψ^[j] c) := by
+  refine tame1_along (tame1_iterate hψ (Nat.le_refl _)) (K := 0) (G := D)
+    (V := fun w j => φ^[j] w = 0 ∧ ∀ i < j, φ^[i] w ≠ 0) ?_ ?_ (Nat.zero_le _) (by omega) (by omega)
+  · intro w w' j j' _ hle hj hj'
+    refine Nat.le_of_not_lt fun hlt => hj.2 j' hlt ?_
+    have h := (shift_monotone hφ).iterate j' hle
+    rw [hj'.1] at h
+    exact Nat.le_zero.mp h
+  · intro w j _ hj
+    have h := shift_iterate hφ w j
+    rw [hj.1, Nat.zero_add] at h
+    rw [Nat.mul_succ, Nat.mul_comm]
+    omega
 
 /-- Iterating a function that swaps the cells. -/
 theorem iterate_swap (f g : Nat → Nat) (x y : Nat) : ∀ j : Nat,
@@ -402,20 +496,17 @@ theorem iterate_swap (f g : Nat → Nat) (x y : Nat) : ∀ j : Nat,
       rfl
 
 /-- Loops that do not start. -/
-theorem tame1_stop (B : Rel Cells2) : Tame1 fun w => Iter Prod.fst B (0, w) := by
-  have h : ∀ {w r}, Iter Prod.fst B (0, w) r → r = some (0, w) := fun h => by
+theorem tame1_stop (B : Rel Cells2) (hE : 1 ≤ E) : Tame1 E fun w => Iter Prod.fst B (0, w) :=
+  tame1_same hE fun _ _ h => by
     cases h with
     | stop => rfl
     | quit h => exact absurd rfl h
     | next h => exact absurd rfl h
-  refine ⟨0, .inr ⟨(false, 0), fun w _ r hr => ⟨w, h hr⟩, fun w w' v v' _ hle hr hr' => ?_⟩⟩
-  cases h hr
-  cases h hr'
-  exact hle
 
 /-- Loops with a pure body that end where they started. -/
-theorem tame_iter_straight {f g : Nat → Nat} (hf : Monotone f) (hg : Monotone g)
-    (hB : ∀ x y r, B (x, y) r → r = some (f x, g y)) : Tame (Iter Prod.fst B) := by
+theorem tame_iter_straight {f g : Nat → Nat} (hf : Shift D f) (hg : Shift D g)
+    (hB : ∀ x y r, B (x, y) r → r = some (f x, g y)) (hN : N ≤ D)
+    (hE : 2 * (D * D) + 4 * D + 2 ≤ E) : Tame E N (Iter Prod.fst B) := by
   have hrun : ∀ {x y r}, Iter Prod.fst B (x, y) r →
       ∃ k, (f^[k] x = 0 ∧ ∀ j < k, f^[j] x ≠ 0) ∧ r = some (0, g^[k] y) := fun {x y r} h => by
     rcases iter_iterate (T := Prod.map f g) (fun s r h => hB s.1 s.2 r h) h with ⟨k, hr, h0, hlt⟩
@@ -426,10 +517,16 @@ theorem tame_iter_straight {f g : Nat → Nat} (hf : Monotone f) (hg : Monotone 
     · have h := hlt j hj
       rwa [hiter] at h
     · exact congrArg (fun a => some (a, g^[k] y)) h0
-  rintro ⟨_ | _, c⟩
-  · refine ⟨0, .inr ⟨(false, 0), fun w _ r hr => ?_, fun w w' v v' _ hle hr hr' => ?_⟩⟩
-    · rcases hrun hr with ⟨k, _, h⟩
-      exact ⟨_, h⟩
+  rintro ⟨_ | _, c⟩ hc
+  · refine .inr ⟨(false, 0), Nat.zero_le _, fun w _ r hr => ?_, fun w w' v v' _ hle hr hr' => ?_⟩
+    · rcases hrun hr with ⟨k, hk, h⟩
+      refine ⟨_, h, le_slope (D := D * D) ?_ (by omega)⟩
+      rcases exists_iterate_low (shift_monotone hf) (P := (· = 0))
+        (fun v w hle h => Nat.le_zero.mp (h ▸ hle)) c k hk.1 with ⟨j, hj, h0⟩
+      have hkc : k ≤ D := Nat.le_trans
+        (Nat.le_trans (Nat.le_of_not_lt fun hlt => hk.2 j hlt h0) hj) (Nat.le_trans hc hN)
+      exact Nat.le_trans (shift_iterate hg w k)
+        (Nat.add_le_add_left (Nat.mul_le_mul_right D hkc) _)
     · rcases hrun hr with ⟨k, hk, h⟩
       rcases hrun hr' with ⟨k', hk', h'⟩
       have heq : k = k' := by
@@ -440,13 +537,22 @@ theorem tame_iter_straight {f g : Nat → Nat} (hf : Monotone f) (hg : Monotone 
       cases heq
       cases h
       cases h'
-      exact hg.iterate k hle
-  · exact tame1_sub 0 (fun w _ r hr => hrun hr) (tame1_countdown hf hg c)
+      exact (shift_monotone hg).iterate k hle
+  · refine tame1_sub (Nat.le_refl E) (fun w _ r hr => hrun hr) (tame1_countdown hf hg (c := c) ?_)
+    have hcD : D * (c + D + 1 + 1) ≤ D * (2 * D + 2) :=
+      Nat.mul_le_mul_left D (by have := Nat.le_trans hc hN; omega)
+    rw [show D * (2 * D + 2) = 2 * (D * D) + 2 * D by ring] at hcD
+    have := Nat.le_trans hc hN
+    dsimp only at this
+    omega
+
+/-- What the threshold becomes in a loop. -/
+def swapE (D : Nat) : Nat := 8 * (D * D) + 8 * D + 2
 
 /-- Loops with a pure body that end on the other cell. -/
-theorem tame_iter_swap (hfun : Functional B) {f g : Nat → Nat} (hf : Monotone f)
-    (hg : Monotone g) (hB : ∀ x y r, B (x, y) r → r = some (f y, g x)) :
-    Tame (Iter Prod.fst B) := by
+theorem tame_iter_swap {f g : Nat → Nat} (hf : Shift D f)
+    (hg : Shift D g) (hB : ∀ x y r, B (x, y) r → r = some (f y, g x)) (hN : N ≤ D)
+    (hE : (D + 1) * (swapE D + 1) + 1 ≤ E) : Tame E N (Iter Prod.fst B) := by
   -- The number of rounds is even or odd, and each cell is tested every other time.
   have hrun : ∀ {x y r}, Iter Prod.fst B (x, y) r → ∃ j,
       ((f ∘ g)^[j] x = 0 ∧ r = some (0, (g ∘ f)^[j] y) ∧ (∀ i < j, (f ∘ g)^[i] x ≠ 0) ∧
@@ -468,20 +574,28 @@ theorem tame_iter_swap (hfun : Functional B) {f g : Nat → Nat} (hf : Monotone 
     · rw [Function.iterate_succ_apply', iterate_swap] at hr h0
       refine ⟨j, .inr ⟨h0, hr.trans (congrArg (fun a => some (a, _)) h0),
         fun i hi => heven i (by omega), fun i hi => hodd i (by omega)⟩⟩
-  have hφ : Monotone (f ∘ g) := hf.comp hg
-  have hψ : Monotone (g ∘ f) := hg.comp hf
-  have hcur : ∀ c, Tame1 fun w => Iter Prod.fst B (w, c) := fun c => by
+  have hφ : Shift (D + D) (f ∘ g) := shift_comp hf hg
+  have hψ : Shift (D + D) (g ∘ f) := shift_comp hg hf
+  have hcur : ∀ c ≤ 2 * D, Tame1 (swapE D) fun w => Iter Prod.fst B (w, c) := fun c hc => by
+    have hmul : c * (D + D) ≤ 4 * (D * D) := by
+      calc c * (D + D) ≤ 2 * D * (D + D) := Nat.mul_le_mul_right _ hc
+        _ = 4 * (D * D) := by ring
     by_cases h : ∃ j w, f ((g ∘ f)^[j] c) = 0 ∧ ∀ i ≤ j, (f ∘ g)^[i] w ≠ 0
     · -- Large numbers outlast the other cell, which stops the loop at a fixed time.
       classical
-      rcases h with ⟨j₁, w₁, hj₁, hw₁⟩
-      have hex : ∃ j, f ((g ∘ f)^[j] c) = 0 := ⟨j₁, hj₁⟩
-      have hstop : ∀ w ≥ w₁, ∀ r, Iter Prod.fst B (w, c) r →
+      rcases h with ⟨j₁, _, hj₁, _⟩
+      rcases exists_iterate_low (shift_monotone hψ) (P := fun v => f v = 0)
+        (fun v w hle h => Nat.le_zero.mp (h ▸ shift_monotone hf hle)) c j₁ hj₁ with ⟨j₂, hj₂, h₂⟩
+      have hex : ∃ j, f ((g ∘ f)^[j] c) = 0 := ⟨j₂, h₂⟩
+      have hfind : Nat.find hex * (D + D) ≤ 4 * (D * D) := Nat.le_trans
+        (Nat.mul_le_mul_right _ (Nat.le_trans (Nat.find_min' hex h₂) hj₂)) hmul
+      have hstop : ∀ w ≥ swapE D, ∀ r, Iter Prod.fst B (w, c) r →
           r = some (0, g ((f ∘ g)^[Nat.find hex] w)) := fun w hw r hr => by
         have hlast : ∀ i ≤ Nat.find hex, (f ∘ g)^[i] w ≠ 0 := fun i hi h0 => by
-          have hle := hφ.iterate i hw
-          rw [h0] at hle
-          exact hw₁ i (Nat.le_trans hi (Nat.find_min' hex hj₁)) (Nat.le_zero.mp hle)
+          have hle := shift_iterate hφ w i
+          have hi' := Nat.le_trans (Nat.mul_le_mul_right (D + D) hi) hfind
+          unfold swapE at hw
+          omega
         rcases hrun hr with ⟨j, ⟨h0, _, _, hodd⟩ | ⟨h0, h, _, hodd⟩⟩
         · refine absurd h0 (hlast j (Nat.le_of_not_lt fun hlt => ?_))
           exact hodd _ hlt (Nat.find_spec hex)
@@ -489,64 +603,73 @@ theorem tame_iter_swap (hfun : Functional B) {f g : Nat → Nat} (hf : Monotone 
           have heq : j = Nat.find hex := Nat.le_antisymm
             (Nat.le_of_not_lt fun hlt => hodd _ hlt (Nat.find_spec hex)) hge
           rw [h, heq]
-      refine ⟨w₁, .inr ⟨(false, 0), fun w hw r hr => ⟨_, hstop w hw r hr⟩, ?_⟩⟩
-      intro w w' v v' hw hle hr hr'
-      cases hstop w hw _ hr
-      cases hstop w' (Nat.le_trans hw hle) _ hr'
-      exact hg (hφ.iterate _ hle)
-    · refine tame1_sub 0 (fun w _ r hr => ?_) (tame1_countdown hφ hψ c)
-      rcases hrun hr with ⟨j, ⟨h0, hr, hev, _⟩ | ⟨h0, _, hev, _⟩⟩
-      · exact ⟨j, ⟨h0, hev⟩, hr⟩
-      · exact absurd ⟨j, w, h0, hev⟩ h
-  rintro ⟨_ | _, c⟩
-  · rcases Nat.eq_zero_or_pos c with rfl | hc
-    · exact tame1_stop B
-    · refine tame1_sub 0 (fun w _ r hr => ?_) (tame1_along (hcur (g c))
-        (fun _ => functional_iter hfun _) 0 (V := fun w v => v = f w)
-        fun w w' v v' _ hle h h' => by rw [h, h']; exact hf hle)
+      refine .inr ⟨(false, 0), Nat.zero_le _, fun w hw r hr => ⟨_, hstop w hw r hr,
+        le_slope (D := 4 * (D * D) + D) ?_ (by unfold swapE; omega)⟩, ?_⟩
+      · have h1 := shift_iterate hφ w (Nat.find hex)
+        have h2 := (shift_near hg ((f ∘ g)^[Nat.find hex] w)).2
+        omega
+      · intro w w' v v' hw hle hr hr'
+        cases hstop w hw _ hr
+        cases hstop w' (Nat.le_trans hw hle) _ hr'
+        exact shift_monotone hg ((shift_monotone hφ).iterate _ hle)
+    · refine tame1_sub (Nat.le_refl _) (fun w _ r hr => ?_) (tame1_countdown hφ hψ (c := c) ?_)
+      · rcases hrun hr with ⟨j, ⟨h0, hr, hev, _⟩ | ⟨h0, _, hev, _⟩⟩
+        · exact ⟨j, ⟨h0, hev⟩, hr⟩
+        · exact absurd ⟨j, w, h0, hev⟩ h
+      · have hle : (D + D) * (c + (D + D) + 1 + 1) ≤ (D + D) * (4 * D + 2) :=
+          Nat.mul_le_mul_left _ (by omega)
+        rw [show (D + D) * (4 * D + 2) = 8 * (D * D) + 4 * D by ring] at hle
+        unfold swapE
+        omega
+  have hswap : swapE D + 1 ≤ (D + 1) * (swapE D + 1) := Nat.le_mul_of_pos_left _ (Nat.succ_pos D)
+  rintro ⟨_ | _, c⟩ hc
+  · rcases Nat.eq_zero_or_pos c with rfl | hc0
+    · exact tame1_stop B (by omega)
+    · have hgc : g c ≤ 2 * D := by
+        have h1 := (shift_near hg c).1
+        have h2 := Nat.le_trans hc hN
+        dsimp only at h2
+        omega
+      refine tame1_sub (Nat.le_refl E) (fun w _ r hr => ?_) (tame1_along (hcur (g c) hgc)
+        (V := fun w v => v = f w) (K := 0) (G := D + 1)
+        (fun w w' v v' _ hle h h' => by rw [h, h']; exact shift_monotone hf hle)
+        (fun w v _ h => by rw [h]; exact le_slope (shift_near hf w).2 (Nat.le_refl _))
+        (Nat.zero_le _) (by omega) hE)
       cases hr with
-      | stop h => exact absurd h (Nat.ne_of_gt hc)
+      | stop h => exact absurd h (Nat.ne_of_gt hc0)
       | quit _ h => cases hB _ _ _ h
       | next _ h hr => cases hB _ _ _ h; exact ⟨_, rfl, hr⟩
-  · exact hcur c
+  · exact tame1_sub (by omega) (fun _ _ _ => id) (hcur c (by
+      have h2 := Nat.le_trans hc hN
+      dsimp only at h2
+      omega))
 
 /-- Loops are tame. -/
-theorem tame_iter (hfun : Functional B) (hB : Tame B) (hshape : Pure B ∨ Cap B) :
-    Tame (Iter Prod.fst B) := by
-  rcases hshape with ⟨f, g, _, hf, hg, _, _, h | h⟩ | ⟨c, hcap⟩
-  · exact tame_iter_straight hf hg h
-  · exact tame_iter_swap hfun hf hg h
+theorem tame_iter (hB : Tame D N B) (hshape : Pure D B ∨ Cap D B)
+    (hN : N ≤ D) (hE : (D + 1) * (swapE D + 1) + 1 ≤ E) :
+    Tame E N (Iter Prod.fst B) := by
+  have hswap : swapE D + 1 ≤ (D + 1) * (swapE D + 1) := Nat.le_mul_of_pos_left _ (Nat.succ_pos D)
+  have hsq : swapE D = 8 * (D * D) + 8 * D + 2 := rfl
+  rcases hshape with ⟨f, g, hf, hg, h | h⟩ | ⟨c, hcD, hcap⟩
+  · exact tame_iter_straight hf hg h hN (by omega)
+  · exact tame_iter_swap hf hg h hN hE
   · -- Once the loop starts, it can be taken for one round, or ends the same way.
-    have hstart : ∀ l K, (∀ w ≥ K, (pt l w).1 ≠ 0) →
-        Tame1 fun w => Iter Prod.fst B (pt l w) := fun l K hne => by
+    have hstart : ∀ l, l.2 ≤ N → (∀ w ≥ 1, (pt l w).1 ≠ 0) →
+        Tame1 E fun w => Iter Prod.fst B (pt l w) := fun l hl hne => by
       rcases hcap with hcap | hcap
       · by_cases hc : c = 0
         · cases hc
-          exact tame1_sub K (fun w hw _ hr => iter_cap_zero hcap hr (hne w hw)) (hB l)
-        · exact ⟨K, .inl ⟨(0, 0), fun w hw r hr => .inl (iter_cap_pos hc hcap hr (hne w hw))⟩⟩
-      · exact ⟨K, .inl ⟨(0, c), fun w hw r hr => iter_cap_snd hcap hr (hne w hw)⟩⟩
-    rintro ⟨_ | _, c'⟩
+          exact tame1_sub (by omega) (fun w hw _ hr =>
+            iter_cap_zero hcap hr (hne w (by omega))) (hB l hl)
+        · exact .inl ⟨(0, 0), Nat.zero_le _, Nat.zero_le _, fun w hw r hr =>
+            .inl (iter_cap_pos hc hcap hr (hne w (by omega)))⟩
+      · exact .inl ⟨(0, c), Nat.zero_le _, (by omega : c ≤ E), fun w hw r hr =>
+          iter_cap_snd hcap hr (hne w (by omega))⟩
+    rintro ⟨_ | _, c'⟩ hc'
     · rcases Nat.eq_zero_or_pos c' with rfl | hc
-      · exact tame1_stop B
-      · exact hstart (false, c') 0 fun _ _ => Nat.ne_of_gt hc
-    · exact hstart (true, c') 1 fun _ hw => Nat.ne_of_gt hw
-
-/-- Every program on two cells is tame. -/
-theorem tame_sem (z : Bool) (p : Program) : Tame (Sem Prod.fst (act z) p) := by
-  induction p using program_induct with
-  | nil =>
-      refine tame_pure ⟨id, id, 0, monotone_id, monotone_id, fun _ => Nat.le_refl _,
-        fun _ => Nat.le_refl _, .inl fun _ _ _ h => ?_⟩
-      rwa [Sem] at h
-  | cmd c rest hc ih =>
-      rw [sem_cons hc]
-      refine tame_then ?_ ih (sem_functional _ _)
-      rcases act_shape z hc with h | h
-      · exact tame_pure h
-      · exact fun l => ⟨0, .inl ⟨(0, 0), fun w _ r hr => .inl (h _ _ hr)⟩⟩
-  | loop b rest hb ih =>
-      rw [Sem]
-      exact tame_then (tame_iter (sem_functional _ _) hb (shape_sem z b)) ih (sem_functional _ _)
+      · exact tame1_stop B (by omega)
+      · exact hstart (false, c') hc' fun _ _ => Nat.ne_of_gt hc
+    · exact hstart (true, c') hc' fun _ hw => Nat.ne_of_gt hw
 
 end TwoCells
 

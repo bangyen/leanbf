@@ -5,6 +5,7 @@ Authors: Bangyen Pham
 -/
 import LeanBF.Theory.Ring.TwoCells.Bound
 import LeanBF.Theory.Ring.TwoCells.Decidable
+import LeanBF.Theory.Ring.TwoCells.Linear
 import LeanBF.Theory.Ring.TwoCells.Run
 import LeanBF.Theory.Ring.TwoCells.Tame
 

@@ -10,14 +10,16 @@ import LeanBF.Theory.Ring.TwoCells.Bound
 /-!
 # Halting Is Decidable on Two Cells
 
-Halting of a program on an input is decidable with two cells and undecidable with
-three (`ring_halting_decidable_iff`), even though the cells are unbounded.
+One algorithm decides halting for every program and input on two cells, and with
+three there is none (`ring_halting_decidable_iff`). In both cases the cells are
+unbounded.
 
 `two_cell_bound` bounds what a halting program writes. Put a `.` after every
 command (`trace`), and what is written is everything a cell ever holds. So the
 bound holds for the cells as well, all through the run. A run that goes above it
 never halts, and one that stays below it has finitely many states, so it either
-halts or repeats.
+halts or repeats. The bound is computed from the program (`cost_le`), so the
+algorithm does not depend on it.
 
 ## Main definitions
 
@@ -30,6 +32,12 @@ halts or repeats.
 * `ring_trace`: The traced program writes everything the current cell holds.
 * `fits_unbounded`: What a step keeps, if the current cell stays below a bound.
 * `ring_halting_decidable_of_bound`: A bound on the output decides halting.
+* `cost_trace`: Tracing at most doubles the cost.
+* `cost_le`: The cost is bounded by a function of the program's number.
+* `sizeOf_le_cost`: The size of a program is at most its cost.
+* `grow_primrec`: `grow` is primitive recursive.
+* `pow_encode_primrec`: So is the bound on the cost.
+* `le_encode`: No entry of a list is above the list's number.
 * `two_cells_halting_decidable`: Halting is decidable with two cells.
 * `ring_halting_decidable_iff`: And with no more than two.
 -/
@@ -166,51 +174,56 @@ theorem fits_unbounded {bound size : Nat} {l : List Nat} {s s' : RingState} {p p
       change (if s.cell = 0 then _ else _) = _ at hstep
       split_ifs at hstep <;> cases hstep <;> exact h
 
-/-- If what halting programs write is at most linear, then halting is decidable. -/
-theorem ring_halting_decidable_of_bound {size : Nat}
-    (hbound : ∀ B : Program, ∃ C, ∀ n t, RingRunsTo .unbounded (B, blank size [n]) t →
-      ∀ x ∈ t.output, x ≤ C * (n + 1)) (B : Program) :
-    ComputablePred fun n : Nat => ∃ t, RingRunsTo .unbounded (B, blank size [n]) t := by
-  rcases hbound (trace B) with ⟨C, hC⟩
+/-- If a bound on what halting programs write can be computed from the program and
+    the input, then halting is decidable. -/
+theorem ring_halting_decidable_of_bound {size : Nat} {limit : Program → List Nat → Nat}
+    (hlimit : Primrec₂ limit) (hbound : ∀ (B : Program) (l : List Nat) (t : RingState),
+      RingRunsTo .unbounded (trace B, blank size l) t → ∀ x ∈ t.output, x ≤ limit B l) :
+    ComputablePred fun c : Program × List Nat =>
+      ∃ t, RingRunsTo .unbounded (c.1, blank size c.2) t := by
   -- A run that halts stays below the bound.
-  have hbelow : ∀ n t, RingRunsTo .unbounded (B, blank size [n]) t → ∀ k,
-      ((advance .unbounded)^[k] (B, blank size [n])).2.cell < C * (n + 1) + 1 := by
-    intro n t h k
+  have hbelow : ∀ (B : Program) (l : List Nat) (t : RingState),
+      RingRunsTo .unbounded (B, blank size l) t → ∀ k,
+        ((advance .unbounded)^[k] (B, blank size l)).2.cell < limit B l + 1 := by
+    intro B l t h k
     rcases ring_trace h [] with ⟨o, htrace, _, hk⟩
-    have h0 : (blank size [n]).cell = 0 := by
+    have h0 : (blank size l).cell = 0 := by
       unfold cell blank
       dsimp only
       cases size <;> rfl
     rcases hk k with h | h
     · rw [h, h0]; exact Nat.succ_pos _
-    · exact Nat.lt_succ_of_le (hC n _ htrace _ h)
-  have hstart : Primrec fun n : Nat => (B, blank size [n]) :=
-    (Primrec.const B).pair (blank_primrec.comp (Primrec.const size)
-      (Primrec.list_cons.comp Primrec.id (Primrec.const [])))
-  have hrun : ∀ {f : Nat × Nat → Nat}, Primrec f →
-      Primrec fun a : Nat × Nat => (advance .unbounded)^[f a] (B, blank size [a.1]) := fun hf =>
+    · exact Nat.lt_succ_of_le (hbound B l _ htrace _ h)
+  have hstart : Primrec fun c : Program × List Nat => (c.1, blank size c.2) :=
+    Primrec.fst.pair (blank_primrec.comp (Primrec.const size) Primrec.snd)
+  have hrun : ∀ {f : (Program × List Nat) × Nat → Nat}, Primrec f →
+      Primrec fun a : (Program × List Nat) × Nat =>
+        (advance .unbounded)^[f a] (a.1.1, blank size a.1.2) := fun hf =>
     Primrec.nat_iterate hf (hstart.comp Primrec.fst)
       ((ring_advance_primrec isPrimrec_unbounded).comp Primrec.snd).to₂
   have herase : Primrec erase := Primrec.fst.pair
     (ring_mk_primrec (ring_ptr_primrec.comp Primrec.snd) (ring_tape_primrec.comp Primrec.snd)
       (ring_input_primrec.comp Primrec.snd) (Primrec.const []))
   refine ComputablePred.computable_iff_re_compl_re'.mpr ⟨?_, ?_⟩
-  · refine (rePred_exists (P := fun n k : Nat =>
-      ((advance .unbounded)^[k] (B, blank size [n])).1 = []) ?_).of_eq
-      fun n => (exists_ringRunsTo_iff .unbounded _).symm
+  · refine (rePred_exists (P := fun (c : Program × List Nat) k =>
+      ((advance .unbounded)^[k] (c.1, blank size c.2)).1 = []) ?_).of_eq
+      fun c => (exists_ringRunsTo_iff .unbounded _).symm
     exact Primrec.eq.comp (Primrec.fst.comp (hrun Primrec.snd)) (Primrec.const [])
   · -- Not halting: search for a repetition or for a cell above the bound.
-    have hi : Primrec fun a : Nat × Nat => a.2.unpair.1 :=
+    have hi : Primrec fun a : (Program × List Nat) × Nat => a.2.unpair.1 :=
       Primrec.fst.comp (Primrec.unpair.comp Primrec.snd)
-    have hd : Primrec fun a : Nat × Nat => a.2.unpair.1 + (a.2.unpair.2 + 1) :=
+    have hd : Primrec fun a : (Program × List Nat) × Nat =>
+        a.2.unpair.1 + (a.2.unpair.2 + 1) :=
       Primrec.nat_add.comp hi
         (Primrec.succ.comp (Primrec.snd.comp (Primrec.unpair.comp Primrec.snd)))
-    have hlin : Primrec fun a : Nat × Nat => C * (a.1 + 1) + 1 :=
-      Primrec.succ.comp (Primrec.nat_mul.comp (Primrec.const C) (Primrec.succ.comp Primrec.fst))
-    refine (rePred_exists (P := fun n k : Nat =>
-      Repeats .unbounded (B, blank size [n]) k.unpair.1 k.unpair.2 ∨
-        C * (n + 1) + 1 ≤ ((advance .unbounded)^[k] (B, blank size [n])).2.cell) ?_).of_eq
-      fun n => ?_
+    have hlin : Primrec fun a : (Program × List Nat) × Nat => limit a.1.1 a.1.2 + 1 :=
+      Primrec.succ.comp (hlimit.comp (Primrec.fst.comp Primrec.fst)
+        (Primrec.snd.comp Primrec.fst))
+    refine (rePred_exists (P := fun (c : Program × List Nat) k =>
+      Repeats .unbounded (c.1, blank size c.2) k.unpair.1 k.unpair.2 ∨
+        limit c.1 c.2 + 1 ≤
+          ((advance .unbounded)^[k] (c.1, blank size c.2)).2.cell) ?_).of_eq
+      fun ⟨B, l⟩ => ?_
     · exact PrimrecPred.or (PrimrecPred.and
         (Primrec.eq.comp (Primrec.fst.comp (hrun hi)) (Primrec.const [])).not
         (Primrec.eq.comp (herase.comp (hrun hi)) (herase.comp (hrun hd))))
@@ -221,21 +234,21 @@ theorem ring_halting_decidable_of_bound {size : Nat}
         · rcases (exists_ringRunsTo_iff .unbounded _).mp hhalt with ⟨m, hm⟩
           exact not_halted_of_repeats hk m hm
         · rcases hhalt with ⟨t, ht⟩
-          exact absurd (hbelow n t ht k) (Nat.not_lt.mpr hk)
+          exact absurd (hbelow B l t ht k) (Nat.not_lt.mpr hk)
       · intro h
-        by_cases hbig : ∃ k, C * (n + 1) + 1 ≤
-            ((advance .unbounded)^[k] (B, blank size [n])).2.cell
+        by_cases hbig : ∃ k, limit B l + 1 ≤
+            ((advance .unbounded)^[k] (B, blank size l)).2.cell
         · exact hbig.imp fun _ => .inr
-        · have hsmall : ∀ k, ((advance .unbounded)^[k] (B, blank size [n])).2.cell <
-              C * (n + 1) + 1 := fun k => Nat.lt_of_not_le fun hk => hbig ⟨k, hk⟩
-          have hfits : ∀ k, ((advance .unbounded)^[k] (B, blank size [n])).2.Fits
-              (C * (n + 1) + 1) size [n] := fun k => by
+        · have hsmall : ∀ k, ((advance .unbounded)^[k] (B, blank size l)).2.cell <
+              limit B l + 1 := fun k => Nat.lt_of_not_le fun hk => hbig ⟨k, hk⟩
+          have hfits : ∀ k, ((advance .unbounded)^[k] (B, blank size l)).2.Fits
+              (limit B l + 1) size l := fun k => by
             induction k with
-            | zero => exact fits_blank (Nat.succ_pos _) size [n]
+            | zero => exact fits_blank (Nat.succ_pos _) size l
             | succ k ih =>
                 have hk := hsmall (k + 1)
                 rw [Function.iterate_succ_apply'] at hk ⊢
-                generalize (advance .unbounded)^[k] (B, blank size [n]) = c at ih hk ⊢
+                generalize (advance .unbounded)^[k] (B, blank size l) = c at ih hk ⊢
                 unfold advance at hk ⊢
                 cases hstep : RingState.stepWith .unbounded c.1 c.2 with
                 | none => exact ih
@@ -249,27 +262,123 @@ theorem ring_halting_decidable_of_bound {size : Nat}
           rw [Nat.unpair_pair]
           exact hid
 
-/-- Halting is decidable with two unbounded cells. -/
-theorem two_cells_halting_decidable (B : Program) :
-    ComputablePred fun n : Nat => ∃ t, RingRunsTo .unbounded (B, blank 2 [n]) t :=
-  ring_halting_decidable_of_bound two_cell_bound B
+/-- Tracing at most doubles the cost. -/
+theorem cost_trace (B : Program) : cost (trace B) ≤ 2 * cost B := by
+  induction B using program_induct with
+  | nil => rw [trace, cost]; decide
+  | cmd c rest hc ih =>
+      rw [trace_cons hc, cost_cons hc, cost_cons (c := .write) nofun, cost_cons hc]
+      omega
+  | loop b rest hb ih => rw [trace, cost, cost]; omega
 
-/-- With unbounded cells, whether a program halts on its input is decidable for
-    every program exactly when there are at most two cells. -/
+/-- The cost is bounded by a function of the program's number. -/
+theorem cost_le (B : Program) : cost B ≤ 5 ^ Encodable.encode B := by
+  induction B using program_induct with
+  | nil => rw [cost]; exact Nat.one_le_pow _ _ (by decide)
+  | cmd c rest hc ih =>
+      rw [cost_cons hc, Encodable.encode_list_cons]
+      have h1 : 1 ≤ 5 ^ Encodable.encode rest := Nat.one_le_pow _ _ (by decide)
+      refine Nat.le_trans ?_ (Nat.pow_le_pow_right (by decide)
+        (Nat.succ_le_succ (Nat.right_le_pair (Encodable.encode c) (Encodable.encode rest))))
+      rw [Nat.pow_succ]
+      omega
+  | loop b rest hb ih =>
+      rw [cost, Encodable.encode_list_cons, encode_instr, encodeInstr, ← encode_prog]
+      generalize Encodable.encode b = m at hb
+      generalize Encodable.encode rest = k at ih
+      have h1 : 1 ≤ 5 ^ m := Nat.one_le_pow _ _ (by decide)
+      have h2 : 1 ≤ 5 ^ k := Nat.one_le_pow _ _ (by decide)
+      have h3 := Nat.le_mul_of_pos_right (5 ^ m) h2
+      have h4 := Nat.le_mul_of_pos_left (5 ^ k) h1
+      refine Nat.le_trans ?_ (Nat.pow_le_pow_right (by decide)
+        (Nat.succ_le_succ (Nat.add_le_pair (m + 6) k)))
+      rw [show 5 ^ (m + 6 + k + 1) = 78125 * (5 ^ m * 5 ^ k) by ring]
+      omega
+
+/-- The size of a program is at most its cost. -/
+theorem sizeOf_le_cost (B : Program) : sizeOf B ≤ cost B := by
+  induction B using program_induct with
+  | nil => rw [cost]; exact Nat.le_refl 1
+  | cmd c rest hc ih =>
+      have h1 : sizeOf c = 1 := by
+        cases c with
+        | loop b => exact absurd rfl (hc b)
+        | inc_ptr | dec_ptr | inc_val | dec_val | read | write => rfl
+      rw [cost_cons hc, List.cons.sizeOf_spec, h1]
+      omega
+  | loop b rest hb ih =>
+      rw [cost, List.cons.sizeOf_spec, Instruction.loop.sizeOf_spec]
+      omega
+
+/-- `grow` is primitive recursive. -/
+theorem grow_primrec : Primrec grow := by
+  have hs : Primrec fun x : Nat => x + 1 := Primrec.succ
+  refine (Primrec.nat_mul.comp (Primrec.const 100) (Primrec.nat_mul.comp hs
+    (Primrec.nat_mul.comp hs (Primrec.nat_mul.comp hs (Primrec.nat_mul.comp hs hs))))).of_eq
+    fun x => ?_
+  unfold grow
+  ring
+
+/-- So is the bound on the cost. -/
+theorem pow_encode_primrec : Primrec fun B : Program => 5 ^ Encodable.encode B := by
+  refine (Primrec.nat_iterate Primrec.encode (Primrec.const 1)
+    (Primrec.nat_mul.comp (Primrec.const 5) Primrec.snd).to₂).of_eq fun B => ?_
+  generalize Encodable.encode B = k
+  induction k with
+  | zero => rfl
+  | succ k ih => rw [Function.iterate_succ_apply', ih, Nat.pow_succ, Nat.mul_comm]
+
+/-- No entry of a list is above the list's number. -/
+theorem le_encode : ∀ {l : List Nat} {x : Nat}, x ∈ l → x ≤ Encodable.encode l
+  | a :: l, x, h => by
+      rw [Encodable.encode_list_cons]
+      rcases List.mem_cons.mp h with rfl | h
+      · exact Nat.le_succ_of_le (Nat.left_le_pair x _)
+      · exact Nat.le_succ_of_le (Nat.le_trans (le_encode h) (Nat.right_le_pair _ _))
+
+/-- One algorithm decides halting for every program and input with two unbounded
+    cells. -/
+theorem two_cells_halting_decidable :
+    ComputablePred fun c : Program × List Nat =>
+      ∃ t, RingRunsTo .unbounded (c.1, blank 2 c.2) t := by
+  refine ring_halting_decidable_of_bound (limit := fun B l =>
+    grow^[2 * 5 ^ Encodable.encode B * (l.length + 1)] 1 * (Encodable.encode l + 1)) ?_
+    fun B l t h x hx => two_cell_bound (Nat.le_trans (cost_trace B)
+      (Nat.mul_le_mul_left 2 (cost_le B))) (fun _ => le_encode) h x hx
+  have hrounds : Primrec fun c : Program × List Nat =>
+      2 * 5 ^ Encodable.encode c.1 * (c.2.length + 1) :=
+    Primrec.nat_mul.comp (Primrec.nat_mul.comp (Primrec.const 2)
+      (pow_encode_primrec.comp Primrec.fst))
+      (Primrec.succ.comp (Primrec.list_length.comp Primrec.snd))
+  exact (Primrec.nat_mul.comp (Primrec.nat_iterate hrounds (Primrec.const 1)
+    (grow_primrec.comp Primrec.snd).to₂)
+    (Primrec.succ.comp (Primrec.encode.comp Primrec.snd))).to₂
+
+/-- With unbounded cells, one algorithm decides whether a program halts on an input
+    exactly when there are at most two cells. -/
 theorem ring_halting_decidable_iff {size : Nat} (hsize : 1 ≤ size) :
-    (∀ B : Program, ComputablePred fun n : Nat =>
-      ∃ t, RingRunsTo .unbounded (B, blank size [n]) t) ↔ size ≤ 2 := by
+    (ComputablePred fun c : Program × List Nat =>
+      ∃ t, RingRunsTo .unbounded (c.1, blank size c.2) t) ↔ size ≤ 2 := by
   constructor
   · intro h
     rcases ring_halting_undecidable with ⟨B, hB⟩
-    exact Nat.le_of_not_lt fun hlt => hB size hlt (h B)
+    refine Nat.le_of_not_lt fun hlt => hB size hlt ?_
+    rcases h with ⟨hdec, hcomp⟩
+    exact ⟨fun n => hdec (B, [n]), hcomp.comp ((Computable.const B).pair
+      (Primrec.list_cons.comp Primrec.id (Primrec.const [])).to_comp)⟩
   · intro h
     rcases (by omega : size = 1 ∨ size = 2) with rfl | rfl
-    · refine ring_halting_decidable_of_bound fun B => ⟨2 * sizeOf B + 1, fun n t ht x hx => ?_⟩
-      have hle := one_cell_bound B ht x hx
-      have hexp : (2 * sizeOf B + 1) * (n + 1) = 2 * sizeOf B * n + 2 * sizeOf B + (n + 1) := by
-        ring
-      omega
+    · refine ring_halting_decidable_of_bound
+        (limit := fun B l => Encodable.encode l + 4 * 5 ^ Encodable.encode B) ?_
+        fun B l t h x hx => ?_
+      · exact (Primrec.nat_add.comp (Primrec.encode.comp Primrec.snd)
+          (Primrec.nat_mul.comp (Primrec.const 4) (pow_encode_primrec.comp Primrec.fst))).to₂
+      · have hle := one_cell_bound _ (fun _ => le_encode) h x hx
+        have h1 := sizeOf_le_cost (trace B)
+        have h2 := cost_trace B
+        have h3 := cost_le B
+        dsimp only
+        omega
     · exact two_cells_halting_decidable
 
 end LeanBF

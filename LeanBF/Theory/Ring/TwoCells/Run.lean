@@ -44,10 +44,12 @@ one. On two cells moving left or right swaps them.
 * `iter_next`: A loop that halts still halts one round later.
 * `sem_append`: A sequence is one part after the other.
 * `iter_of_real_nil`: The same for a loop on its own.
-* `iter_of_real_one`: The same for a loop on its own.
+* `iter_of_real_cons`: The same for a loop on its own.
 * `sem_of_ring`: Runs on a ring of two cells are such runs.
 * `abs_of_real_nil`: With no input left, `,` reads zero.
-* `abs_of_real_one`: With one input left, a run either leaves it or gives up.
+* `input_suffix`: The input left is the end of the input given.
+* `iter_input_suffix`: The same for a loop on its own.
+* `abs_of_real_cons`: With input left, a run leaves it alone or gives up.
 -/
 
 namespace LeanBF
@@ -319,12 +321,45 @@ theorem iter_of_real_nil {b : Program} {s t : Real2} (hs : s.2.1 = [])
     cases ht
     exact hu
 
-/-- With one input left, a run either leaves it alone or gives up on reaching
-    the `,`. -/
-theorem abs_of_real_one (n : Nat) (p : Program) : ∀ {c : Cells2} {o : List Nat} {t : Real2},
-    Sem curReal actReal p (c, [n], o) (some t) → (t.2.1 = [n] ∧ Sem Prod.fst (act false) p c (some
-        t.1)) ∨
-      (t.2.1 = [] ∧ Sem Prod.fst (act false) p c none) := by
+/-- The input left is the end of the input given. -/
+theorem input_suffix (p : Program) : ∀ {s t : Real2},
+    Sem curReal actReal p s (some t) → t.2.1 <:+ s.2.1 := by
+  induction p using program_induct with
+  | nil => intro s t h; rw [Sem] at h; cases h; exact List.suffix_refl _
+  | cmd c rest hc ih =>
+      rintro ⟨⟨x, y⟩, i, o⟩ t h
+      rw [sem_cons hc] at h
+      rcases h with ⟨_, h⟩ | ⟨u, hu, ht⟩
+      · cases h
+      · cases c with
+        | loop b => exact absurd rfl (hc b)
+        | read => cases hu; exact (ih ht).trans (List.tail_suffix i)
+        | inc_ptr | dec_ptr | inc_val | dec_val | write => cases hu; have h := ih ht; exact h
+  | loop b rest hb ih =>
+      have hloop : ∀ {s : Real2} {r}, Iter curReal (Sem curReal actReal b) s r →
+          ∀ t, r = some t → t.2.1 <:+ s.2.1 := by
+        intro s r h
+        induction h with
+        | stop => intro t ht; cases ht; exact List.suffix_refl _
+        | quit => intro t ht; cases ht
+        | next _ h _ ihr => exact fun t ht => (ihr t ht).trans (hb h)
+      intro s t h
+      rw [Sem] at h
+      rcases h with ⟨_, h⟩ | ⟨u, hu, ht⟩
+      · cases h
+      · exact (ih ht).trans (hloop hu u rfl)
+
+/-- The same for a loop on its own. -/
+theorem iter_input_suffix {b : Program} {s t : Real2}
+    (h : Iter curReal (Sem curReal actReal b) s (some t)) : t.2.1 <:+ s.2.1 :=
+  input_suffix [.loop b] (by rw [Sem]; exact .inr ⟨t, h, by rw [Sem]⟩)
+
+/-- With input left, a run either leaves it alone or gives up on reaching the
+    `,`. -/
+theorem abs_of_real_cons {i : List Nat} (hi : i ≠ []) (p : Program) :
+    ∀ {c : Cells2} {o : List Nat} {t : Real2}, Sem curReal actReal p (c, i, o) (some t) →
+      (t.2.1 = i ∧ Sem Prod.fst (act false) p c (some t.1)) ∨
+        (t.2.1.length < i.length ∧ Sem Prod.fst (act false) p c none) := by
   induction p using program_induct with
   | nil => intro c o t h; rw [Sem] at h; cases h; exact .inl ⟨rfl, by rw [Sem]⟩
   | cmd c rest hc ih =>
@@ -336,55 +371,57 @@ theorem abs_of_real_one (n : Nat) (p : Program) : ∀ {c : Cells2} {o : List Nat
         | loop b => exact absurd rfl (hc b)
         | read =>
             cases hu
-            exact .inr ⟨(abs_of_real_nil rest ht).1, .inl ⟨rfl, rfl⟩⟩
+            refine .inr ⟨Nat.lt_of_le_of_lt (input_suffix rest ht).length_le ?_, .inl ⟨rfl, rfl⟩⟩
+            rcases i with _ | ⟨a, i⟩
+            · exact absurd rfl hi
+            · exact Nat.lt_succ_self _
         | inc_ptr | dec_ptr | inc_val | dec_val | write =>
             cases hu
             exact (ih ht).imp (fun h => ⟨h.1, .inr ⟨_, rfl, h.2⟩⟩)
               fun h => ⟨h.1, .inr ⟨_, rfl, h.2⟩⟩
   | loop b rest hb ih =>
-      have hloop : ∀ {s : Real2} {r}, Iter curReal (Sem curReal actReal b) s r → s.2.1 = [n] →
-          ∀ t, r = some t → (t.2.1 = [n] ∧ Iter Prod.fst (Sem Prod.fst (act false) b) s.1 (some
-              t.1)) ∨
-            (t.2.1 = [] ∧ Iter Prod.fst (Sem Prod.fst (act false) b) s.1 none) := by
+      have hloop : ∀ {s : Real2} {r}, Iter curReal (Sem curReal actReal b) s r → s.2.1 = i →
+          ∀ t, r = some t →
+            (t.2.1 = i ∧ Iter Prod.fst (Sem Prod.fst (act false) b) s.1 (some t.1)) ∨
+              (t.2.1.length < i.length ∧ Iter Prod.fst (Sem Prod.fst (act false) b) s.1 none) := by
         intro s r h
         induction h with
         | stop h0 => intro hs t ht; cases ht; exact .inl ⟨hs, .stop h0⟩
         | quit => intro _ t ht; cases ht
         | @next s u r h0 h hr ihr =>
             intro hs t ht
-            rcases s with ⟨c, i, o⟩
+            rcases s with ⟨c, i', o⟩
             cases hs
             rcases hb h with ⟨hu, hb'⟩ | ⟨hu, hb'⟩
             · exact (ihr hu t ht).imp (fun h => ⟨h.1, .next h0 hb' h.2⟩)
                 fun h => ⟨h.1, .next h0 hb' h.2⟩
             · cases ht
-              exact .inr ⟨(iter_of_real_nil hu hr).1, .quit h0 hb'⟩
+              exact .inr ⟨Nat.lt_of_le_of_lt (iter_input_suffix hr).length_le hu, .quit h0 hb'⟩
       intro c o t h
       rw [Sem] at h ⊢
       rcases h with ⟨_, h⟩ | ⟨u, hu, ht⟩
       · cases h
-      · rcases hloop hu rfl u rfl with ⟨hi, hrun⟩ | ⟨hi, hrun⟩ <;>
-          rcases u with ⟨cu, i, ou⟩ <;> cases hi
-        · exact (ih ht).imp (fun h => ⟨h.1, .inr ⟨_, hrun, h.2⟩⟩)
+      · rcases hloop hu rfl u rfl with ⟨hi', hrun⟩ | ⟨hi', hrun⟩
+        · rcases u with ⟨cu, i', ou⟩
+          cases hi'
+          exact (ih ht).imp (fun h => ⟨h.1, .inr ⟨_, hrun, h.2⟩⟩)
             fun h => ⟨h.1, .inr ⟨_, hrun, h.2⟩⟩
-        · exact .inr ⟨(abs_of_real_nil rest ht).1, .inl ⟨hrun, rfl⟩⟩
+        · exact .inr ⟨Nat.lt_of_le_of_lt (input_suffix rest ht).length_le hi', .inl ⟨hrun, rfl⟩⟩
 
 /-- The same for a loop on its own. -/
-theorem iter_of_real_one {b : Program} {n : Nat} {s t : Real2} (hs : s.2.1 = [n])
+theorem iter_of_real_cons {b : Program} {s t : Real2} (hs : s.2.1 ≠ [])
     (h : Iter curReal (Sem curReal actReal b) s (some t)) :
     ∃ r, Iter Prod.fst (Sem Prod.fst (act false) b) s.1 r := by
   rcases s with ⟨c, i, o⟩
-  cases hs
-  have hrun := abs_of_real_one n [.loop b] (c := c) (o := o) (t := t)
-    (by rw [Sem]; exact .inr ⟨t, h, by rw [Sem]⟩)
-  have hget : ∀ r, Sem Prod.fst (act false) [.loop b] c r → ∃ r, Iter Prod.fst (Sem Prod.fst (act
-      false) b) c r := by
+  have hget : ∀ r, Sem Prod.fst (act false) [.loop b] c r →
+      ∃ r, Iter Prod.fst (Sem Prod.fst (act false) b) c r := by
     intro r hr
     rw [Sem] at hr
     rcases hr with ⟨hr, _⟩ | ⟨u, hu, _⟩
     · exact ⟨_, hr⟩
     · exact ⟨_, hu⟩
-  exact hrun.elim (fun h => hget _ h.2) fun h => hget _ h.2
+  exact (abs_of_real_cons hs [.loop b] (c := c) (o := o) (t := t)
+    (by rw [Sem]; exact .inr ⟨t, h, by rw [Sem]⟩)).elim (fun h => hget _ h.2) fun h => hget _ h.2
 
 end TwoCells
 

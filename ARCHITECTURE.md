@@ -680,8 +680,8 @@ on an unbounded tape.
   number (`ring_universal_iff`). `Run` gives programs a meaning built from their
   parts, on two cells with or without input and output. `Tame` shows that on a
   large number a program does the same thing every time or something that grows
-  with it. `Bound` turns that into a linear bound on what is written, and
-  `Decidable` uses it to decide halting (`ring_halting_decidable_iff`).
+  with it. `Linear` turns that into a linear bound on the cells and `Bound` into
+  one on what is written. The constant is explicit, so `Decidable` can use it to decide halting (`ring_halting_decidable_iff`).
 
 ## Example Programs
 

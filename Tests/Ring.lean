@@ -148,13 +148,13 @@ example (B : Program) : ¬RingComputesFun 2 B fun n => Part.some (n * n) :=
 example : ¬∀ f : Nat →. Nat, Nat.Partrec f → ∃ B : Program, RingComputesFun 2 B f :=
   fun h => absurd ((ring_universal_iff (by decide)).mp h) (by decide)
 
-/-- Halting can be decided for every program on two cells, and not on three. -/
-example (B : Program) :
-    ComputablePred fun n : Nat => ∃ t, RingRunsTo .unbounded (B, blank 2 [n]) t :=
-  two_cells_halting_decidable B
+/-- One algorithm decides halting on two cells, and there is none for three. -/
+example : ComputablePred fun c : Program × List Nat =>
+    ∃ t, RingRunsTo .unbounded (c.1, blank 2 c.2) t :=
+  two_cells_halting_decidable
 
-example : ¬∀ B : Program,
-    ComputablePred fun n : Nat => ∃ t, RingRunsTo .unbounded (B, blank 3 [n]) t :=
+example : ¬ComputablePred fun c : Program × List Nat =>
+    ∃ t, RingRunsTo .unbounded (c.1, blank 3 c.2) t :=
   fun h => absurd ((ring_halting_decidable_iff (by decide)).mp h) (by decide)
 
 end LeanBF.Tests

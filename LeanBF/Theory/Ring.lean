@@ -11,6 +11,7 @@ import LeanBF.Theory.Ring.Decidable
 import LeanBF.Theory.Ring.Finite
 import LeanBF.Theory.Ring.OneCell
 import LeanBF.Theory.Ring.Primrec
+import LeanBF.Theory.Ring.TwoCells
 
 /-!
 # Ring Aggregator

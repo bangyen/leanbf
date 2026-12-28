@@ -658,6 +658,11 @@ on an unbounded tape.
   starts over near zero or an input, so nothing written is more than the input
   plus a constant (`one_cell_bound`). So one cell cannot double
   (`not_ringComputesFun_double`).
+- `Theory/Ring/TwoCells`: two cells are not enough either, so three is the least
+  number (`ring_universal_iff`). `Run` gives programs a meaning built from their
+  parts, on two cells with or without input and output. `Tame` shows that on a
+  large number a program does the same thing every time or something that grows
+  with it. `Bound` turns that into a linear bound on what is written.
 
 ## Example Programs
 

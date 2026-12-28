@@ -96,12 +96,15 @@ So for 8-bit Brainfuck it is the unbounded tape that makes halting undecidable.
 
 **With unbounded cells, three of them are enough.** Bound the tape instead of the
 cells and nothing is lost: a tape of three cells, or any fixed length above that,
-still computes exactly the partial recursive functions. One cell is too few: it
-cannot even double a number.
+still computes exactly the partial recursive functions. Two cells
+are too few: no program for two cells can even square a number.
 
 ```lean
 theorem partrec_iff_ring {size : Nat} (hsize : 3 ≤ size) (f : Nat →. Nat) :
     Nat.Partrec f ↔ ∃ B : Program, RingComputesFun size B f
+
+theorem ring_universal_iff {size : Nat} (hsize : 1 ≤ size) :
+    (∀ f, Nat.Partrec f → ∃ B : Program, RingComputesFun size B f) ↔ 3 ≤ size
 ```
 
 Its halting is undecidable (`ring_halting_undecidable`). Bounding both the cells
@@ -200,6 +203,13 @@ so how far the pointer goes can be read off the program (`disp`). By the same
 argument, a program that computes everything with bytes must have a loop that
 moves (`disp_eq_none`).
 
+**Not two** (`two_cell_bound`). A loop ends on a cell that holds zero, so on two
+cells it leaves one number. If the body of a loop has a loop in it, then the
+state after each round is that number and a constant, and once the number is
+large, each round either always shrinks it or always lets it grow (`tame_sem`).
+A loop that halts must shrink it. So what a program writes is at most a constant
+times its input.
+
 **Decidability on a finite tape** (`ring_halting_decidable`): only finitely many
 configurations can be reached, so a run that never halts must repeat one.
 Searching for a halting step and for a repetition at the same time always ends.
@@ -283,8 +293,6 @@ Pull requests are welcome. Some open directions:
 
 - **Faster programs**: the compiled programs are for proving, not running. They
   hold `2 ^ n` to work on `n`, so even small inputs take far too long.
-- **Two cells**: three unbounded cells are enough and one is not
-  (`one_cell_not_enough`). Two is not settled here.
 - **More verified programs**: `Theory.Blocks`, `Theory.Row` and the decimal reader
   and printer give the parts to build them from.
 

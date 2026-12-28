@@ -138,4 +138,14 @@ example : ringOutput .unbounded 20 1 ",+." [4] = some [5] := by decide
 example (B : Program) : ¬RingComputesFun 1 B fun n => Part.some (2 * n) :=
   not_ringComputesFun_double B
 
+/-- Two cells can double, but they cannot square. -/
+example : ringOutput .unbounded 60 2 ",[->++<]>." [3] = some [6] := by decide
+
+example (B : Program) : ¬RingComputesFun 2 B fun n => Part.some (n * n) :=
+  not_ringComputesFun_square B
+
+/-- So three is the least number of cells. -/
+example : ¬∀ f : Nat →. Nat, Nat.Partrec f → ∃ B : Program, RingComputesFun 2 B f :=
+  fun h => absurd ((ring_universal_iff (by decide)).mp h) (by decide)
+
 end LeanBF.Tests

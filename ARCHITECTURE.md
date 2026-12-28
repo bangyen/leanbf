@@ -287,6 +287,10 @@ project convention that `Core` files contain only definitions.
   bridge (`RunsExactly`, `run_of_RunsTo`) and `RunToCompletion` the
   run-composition lemmas (`runToCompletion_append`, `RunsTo_append`-style
   chaining) that the `ifZeroElse` lemma uses.
+- `Theory/Blocks.lean`: the same loops as `Theory/Idioms.lean`, for use inside a
+  larger program. Each is a `BigStep` from any tape and position, for any cells
+  that count down to zero (`Cells.CountsDown`), and `bigStep_append` joins them.
+  `bigStep_countLoop` is the rule for a new loop that counts down.
 - `Theory/Idioms.lean`: the loops a Brainfuck programmer writes, stated on
   the literal instruction lists rather than on compiler output. Everything
   else in this layer reasons about loops `Core.Compiler` emitted, laid out
@@ -605,6 +609,10 @@ the scan idioms, which diverge without a zero. The proof factors through
 `runsTo_catLoop`, an invariant over the current cell and remaining input, with
 `runsTo_catLoop_zero` as its exit case. Concrete `decide` results illustrate
 the echo, the early stop, and the two-step run on empty input.
+
+`Brainfuck/Adder` is `,>,[-<+>]<.`, proved from the blocks in `Theory.Blocks`.
+`bigStep_adder` holds for any cells, `adder_runs` gives the sum with unbounded
+cells, and `adder_runs_byte` gives the sum modulo 256 with bytes.
 
 `Brainfuck/HelloWorld` is the classic
 `++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.`

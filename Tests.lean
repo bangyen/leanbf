@@ -5,6 +5,7 @@ Authors: Bangyen Pham
 -/
 import Tests.Arith
 import Tests.BigStep
+import Tests.Blocks
 import Tests.BodyLoop
 import Tests.Cells
 import Tests.Compiler

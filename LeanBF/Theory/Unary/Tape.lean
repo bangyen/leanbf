@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Bangyen Pham
 -/
 import LeanBF.Core.UnaryCompiler
-import LeanBF.Theory.BigStep
+import LeanBF.Theory.Blocks
 import Mathlib.Logic.Function.Basic
 
 /-!
@@ -25,9 +25,6 @@ this module needs to look at the rows themselves.
 
 ## Theorems
 
-* `bigStep_movePtr`: Moving the pointer.
-* `bigStep_scanRight`: Moving right to the nearest `0`.
-* `bigStep_scanLeft`: Moving left to the nearest `0`.
 * `home_append`: Blocks compose.
 * `home_atCell`: A block that works at one cell.
 * `home_set`: Turning a `0` into a `1`.
@@ -56,60 +53,6 @@ open Function (update)
     one tape, input and output into another. -/
 def Home (cells : Cells) (p : Program) (a b : (Int → Nat) × List Nat × List Nat) : Prop :=
   BigStep cells p ⟨0, a.1, a.2.1, a.2.2⟩ ⟨0, b.1, b.2.1, b.2.2⟩
-
-/-- Moving the pointer changes nothing else. -/
-theorem bigStep_movePtr (cells : Cells) (p q : Int) (T : Int → Nat) (i o : List Nat) :
-    BigStep cells (movePtr p q) ⟨p, T, i, o⟩ ⟨q, T, i, o⟩ := by
-  have hr : ∀ (n : Nat) (p : Int),
-      BigStep cells (List.replicate n .inc_ptr) ⟨p, T, i, o⟩ ⟨p + n, T, i, o⟩ := by
-    intro n
-    induction n with
-    | zero => intro p; rw [show p + (0 : Nat) = p by omega]; exact .nil _
-    | succ n ih =>
-        intro p
-        rw [show p + ((n + 1 : Nat) : Int) = p + 1 + n by omega]
-        exact .cmd rfl (ih (p + 1))
-  have hl : ∀ (n : Nat) (p : Int),
-      BigStep cells (List.replicate n .dec_ptr) ⟨p, T, i, o⟩ ⟨p - n, T, i, o⟩ := by
-    intro n
-    induction n with
-    | zero => intro p; rw [show p - (0 : Nat) = p by omega]; exact .nil _
-    | succ n ih =>
-        intro p
-        rw [show p - ((n + 1 : Nat) : Int) = p - 1 - n by omega]
-        exact .cmd rfl (ih (p - 1))
-  unfold movePtr
-  by_cases h : p < q
-  · rw [if_pos h]
-    have := hr (q - p).toNat p
-    rwa [show p + ((q - p).toNat : Int) = q by omega] at this
-  · rw [if_neg h]
-    have := hl (p - q).toNat p
-    rwa [show p - ((p - q).toNat : Int) = q by omega] at this
-
-/-- `[>]` moves right over `n` nonzero cells to a zero. -/
-theorem bigStep_scanRight (cells : Cells) (T : Int → Nat) (i o : List Nat) :
-    ∀ (n : Nat) (p : Int), (∀ j : Int, p ≤ j → j < p + n → T j ≠ 0) → T (p + n) = 0 →
-      BigStep cells [.loop [.inc_ptr]] ⟨p, T, i, o⟩ ⟨p + n, T, i, o⟩
-  | 0, p, _, h0 => by
-      rw [show p + ((0 : Nat) : Int) = p by omega] at h0 ⊢
-      exact .skip h0 (.nil _)
-  | n + 1, p, h, h0 => by
-      rw [show p + ((n + 1 : Nat) : Int) = p + 1 + n by omega] at h h0 ⊢
-      exact .again (h p (by omega) (by omega)) (.cmd rfl (.nil _))
-        (bigStep_scanRight cells T i o n (p + 1) (fun j hj => h j (by omega)) h0)
-
-/-- `[<]` moves left over `n` nonzero cells to a zero. -/
-theorem bigStep_scanLeft (cells : Cells) (T : Int → Nat) (i o : List Nat) :
-    ∀ (n : Nat) (p : Int), (∀ j : Int, p - n < j → j ≤ p → T j ≠ 0) → T (p - n) = 0 →
-      BigStep cells [.loop [.dec_ptr]] ⟨p, T, i, o⟩ ⟨p - n, T, i, o⟩
-  | 0, p, _, h0 => by
-      rw [show p - ((0 : Nat) : Int) = p by omega] at h0 ⊢
-      exact .skip h0 (.nil _)
-  | n + 1, p, h, h0 => by
-      rw [show p - ((n + 1 : Nat) : Int) = p - 1 - n by omega] at h h0 ⊢
-      exact .again (h p (by omega) (by omega)) (.cmd rfl (.nil _))
-        (bigStep_scanLeft cells T i o n (p - 1) (fun j hj hj' => h j hj (by omega)) h0)
 
 variable {cells : Cells} {p q : Program} {a b c : (Int → Nat) × List Nat × List Nat}
 

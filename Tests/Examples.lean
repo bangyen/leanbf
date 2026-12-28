@@ -23,6 +23,15 @@ example : (run 1000 helloWorld helloState).map (fun s => s.output) =
 
 example : parse catSource = cat := parse_catSource
 
+example (a b : Nat) : ∃ t, RunsTo (parse ",>,[-<+>]<.", { State.mkEmpty with input := [a, b] }) t ∧
+    t.output = [a + b] :=
+  adder_runs a b
+
+/-- `200 + 100` wraps round to `44` with bytes. -/
+example : ∃ t, RunsToWith .byte (adder, { State.mkEmpty with input := [200, 100] }) t ∧
+    t.output = [44] :=
+  adder_runs_byte 200 100
+
 example (input : List Nat) : RunsTo (cat, catState input) (catFinal input) :=
   catRuns input
 

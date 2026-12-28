@@ -149,8 +149,12 @@ Searching for a halting step and for a repetition at the same time always ends.
   does, holding the same counters.
 - **Determinism** (`runsTo_output_deterministic`): a program's output depends
   only on its starting state.
-- **Common idioms** (`Theory.Idioms`): what `[-]`, `[->+<]`, `[->+>+<<]`, `[>]`
-  and `[<]` do, including when a scan never halts.
+- **Common idioms** (`Theory.Blocks`): what `[-]`, `[->+<]`, `[->+>+<<]`, `[>]`
+  and `[<]` do, anywhere inside a larger program and with any kind of cell.
+  `Theory.Idioms` also covers scans that never halt.
+- **An adder** (`adder_runs`, `adder_runs_byte`): `,>,[-<+>]<.` writes the sum of
+  its two inputs, or the sum modulo 256 with 8-bit cells. The proof joins the
+  theorems about its parts.
 - **`cat`** (`catRuns`, `cat_halts`): `,[.,]` always halts, and copies its input
   up to the first `0`, whatever the input.
 - **Hello World**: the kernel checks that it prints exactly `Hello World!` and
@@ -207,10 +211,8 @@ Pull requests are welcome. Some open directions:
 - **Decimal input and output with small cells**: the programs for 8-bit cells
   read and write numbers in unary. Reading and writing digits would only change
   the loader and the printer.
-- **Composable idioms**: the idiom theorems describe a program that is only the
-  idiom. Restated for an idiom inside a larger program, they could be used to
-  verify real programs.
-- **More verified programs**: an adder, `,>,[-<+>]<.`, is a natural next one.
+- **More verified programs**: `Theory.Blocks` gives the parts to build them from.
+  Multiplication, or writing a number in decimal, would be a natural next one.
 
 ## Citation
 

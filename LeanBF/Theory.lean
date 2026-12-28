@@ -5,6 +5,7 @@ Authors: Bangyen Pham
 -/
 import LeanBF.Theory.Arith
 import LeanBF.Theory.BigStep
+import LeanBF.Theory.Blocks
 import LeanBF.Theory.BodyLoop
 import LeanBF.Theory.Cells
 import LeanBF.Theory.Completeness

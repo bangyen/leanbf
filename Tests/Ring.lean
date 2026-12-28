@@ -15,6 +15,10 @@ one shown never to halt by its repetition.
 ## Main definitions
 
 * `ringOutput`: What a program writes on a ring, if it halts in time.
+
+## Theorems
+
+* `chase_never_halts`: On a blank unbounded tape, `[>+]` runs for ever.
 -/
 
 namespace LeanBF.Tests
@@ -38,6 +42,47 @@ example : ringOutput .byte 60 2 ",>,[-<+>]<." [2, 3] = some [5] := by decide
 /-- `+[>+]` halts here, on reaching the first cell again and clearing it. On
     an unbounded tape there is always another blank cell to set. -/
 example : ringOutput .bit 20 2 "+[>+]" [] = some [] := by decide
+
+/-- On a blank unbounded tape, `[>+]` always finds another cell to set. -/
+theorem chase_never_halts {q : Program} {s t : State} (h : BigStep .bit q s t)
+    (hq : q = [.loop [.inc_ptr, .inc_val]]) (hcur : s.currentVal = 1)
+    (hblank : ∀ j > s.ptr, s.tape j = 0) : False := by
+  induction h with
+  | nil => cases hq
+  | cmd heff => cases hq; cases heff
+  | skip h0 => rw [hcur] at h0; cases h0
+  | @again _ _ s _ _ _ hbody _ _ ih =>
+      cases hq
+      rcases hbody with _ | ⟨h₁, _ | ⟨h₂, ⟨⟩⟩⟩
+      cases h₁
+      cases h₂
+      refine ih rfl ?_ fun j hj => ?_
+      · change (if s.ptr + 1 = s.ptr + 1 then Cells.bit.incr (s.tape (s.ptr + 1)) else _) = 1
+        rw [if_pos rfl, hblank _ (by omega)]
+        rfl
+      · change j > s.ptr + 1 at hj
+        change (if j = s.ptr + 1 then _ else s.tape j) = 0
+        rw [if_neg (by omega)]
+        exact hblank j (by omega)
+
+/-- So `+[>+]` halts on the ring and not on the unbounded tape. -/
+example : ¬ ∃ t, RunsToWith .bit (parse "+[>+]", { State.mkEmpty with input := [] }) t := by
+  rintro ⟨t, ht⟩
+  rcases bigStep_append_inv (bigStep_iff_runsToWith.mpr ht) [.inc_val]
+    [.loop [.inc_ptr, .inc_val]] rfl with ⟨u, hu, hloop⟩
+  rcases hu with _ | ⟨h₁, ⟨⟩⟩
+  cases h₁
+  refine chase_never_halts hloop rfl rfl fun j hj => ?_
+  change (0 : Int) < j at hj
+  change (if j = 0 then _ else 0) = 0
+  rw [if_neg (by omega)]
+
+/-- A halting run on the unbounded tape is the run on every large enough
+    ring. -/
+example (p : Program) (l : List Nat) (t : State)
+    (h : RunsToWith .byte (p, { State.mkEmpty with input := l }) t) :
+    ∃ least, ∀ size ≥ least, ∃ r, RingRunsTo .byte (p, blank size l) r ∧ r.output = t.output :=
+  ring_of_runsToWith h
 
 /-- `+[]` is back where it was after one step, so it never halts. -/
 example : ¬ ∃ t, RingRunsTo .byte (parse "+[]", blank 5 []) t := by

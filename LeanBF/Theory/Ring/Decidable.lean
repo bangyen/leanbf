@@ -30,6 +30,7 @@ but no command reads it.
 ## Theorems
 
 * `ring_iterate_halted`: A halted run stays where it is.
+* `ringRunsTo_iff_iterate`: A run is some number of steps.
 * `exists_ringRunsTo_iff`: Halting is spending the program in some number of
   steps.
 * `erase_advance`: A step does not depend on the output.
@@ -61,11 +62,12 @@ theorem ring_iterate_halted (cells : Cells) {m n : Nat} (hmn : m ≤ n)
   change p = [] at h
   rw [h, Function.iterate_fixed (show advance cells ([], s) = ([], s) from rfl) k]
 
-/-- A program halts exactly when some number of steps spends it. -/
-theorem exists_ringRunsTo_iff (cells : Cells) (c : Program × RingState) :
-    (∃ t, RingRunsTo cells c t) ↔ ∃ n, ((advance cells)^[n] c).1 = [] := by
+/-- A run ends in `t` exactly when some number of steps spends the program and
+    leaves `t`. -/
+theorem ringRunsTo_iff_iterate (cells : Cells) (c : Program × RingState) (t : RingState) :
+    RingRunsTo cells c t ↔ ∃ n, (advance cells)^[n] c = ([], t) := by
   constructor
-  · rintro ⟨t, ht⟩
+  · intro ht
     induction ht with
     | halt s => exact ⟨0, rfl⟩
     | step p s s' p' t hstep _ ih =>
@@ -77,23 +79,30 @@ theorem exists_ringRunsTo_iff (cells : Cells) (c : Program × RingState) :
   · rintro ⟨n, hn⟩
     induction n generalizing c with
     | zero =>
-        rcases c with ⟨p, s⟩
-        change p = [] at hn
+        change c = ([], t) at hn
         rw [hn]
-        exact ⟨s, .halt s⟩
+        exact .halt t
     | succ n ih =>
         rcases c with ⟨p, s⟩
         rw [Function.iterate_succ_apply] at hn
-        rcases ih _ hn with ⟨t, ht⟩
+        have ht := ih _ hn
         cases hstep : stepWith cells p s with
         | none =>
             unfold advance at ht
-            rw [hstep] at ht
-            exact ⟨t, ht⟩
+            rwa [hstep] at ht
         | some c' =>
             unfold advance at ht
             rw [hstep] at ht
-            exact ⟨t, .step _ _ _ _ _ hstep ht⟩
+            exact .step _ _ _ _ _ hstep ht
+
+/-- A program halts exactly when some number of steps spends it. -/
+theorem exists_ringRunsTo_iff (cells : Cells) (c : Program × RingState) :
+    (∃ t, RingRunsTo cells c t) ↔ ∃ n, ((advance cells)^[n] c).1 = [] := by
+  constructor
+  · rintro ⟨t, ht⟩
+    exact ((ringRunsTo_iff_iterate cells c t).mp ht).imp fun _ hn => congrArg Prod.fst hn
+  · rintro ⟨n, hn⟩
+    exact ⟨_, (ringRunsTo_iff_iterate cells c _).mpr ⟨n, Prod.ext hn rfl⟩⟩
 
 /-- A configuration without its output. -/
 def erase (c : Program × RingState) : Program × RingState := (c.1, { c.2 with output := [] })

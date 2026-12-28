@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Bangyen Pham
 -/
 
+import LeanBF.Theory.Ring.Agree
 import LeanBF.Theory.Ring.Decidable
 import LeanBF.Theory.Ring.Finite
 import LeanBF.Theory.Ring.Primrec

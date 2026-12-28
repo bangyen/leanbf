@@ -69,6 +69,10 @@ theorem ring_halting_decidable_byte :
 ```
 
 So for 8-bit Brainfuck it is the unbounded tape that makes halting undecidable.
+The two tapes differ only for a program that goes all the way round: one that
+stays within `size` consecutive cells does exactly the same on a tape of `size`
+cells (`ring_agrees`), and every halting run fits on a long enough one
+(`ring_of_runsToWith`).
 
 The proofs contain no `sorry`, and CI checks that every declaration depends
 only on Lean's three standard axioms.

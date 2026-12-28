@@ -587,6 +587,11 @@ on an unbounded tape.
   (`exists_repeats`), and a run that repeats never halts
   (`not_halted_of_repeats`). Halting and not halting can then both be searched
   for, which makes halting decidable (`ring_halting_decidable`).
+- `Theory/Ring/Agree.lean`: the ring is the same language. A program whose
+  pointer stays within `size` consecutive cells steps in time with the unbounded
+  tape (`agrees_advance`), so it halts alike with the same output
+  (`ring_agrees`), and every halting run is reproduced on all large enough rings
+  (`ring_of_runsToWith`).
 
 ## Example Programs
 

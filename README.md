@@ -96,8 +96,8 @@ So for 8-bit Brainfuck it is the unbounded tape that makes halting undecidable.
 
 **With unbounded cells, three of them are enough.** Bound the tape instead of the
 cells and nothing is lost: a tape of three cells, or any fixed length above that,
-still computes exactly the partial recursive functions. Two cells
-are too few: no program for two cells can even square a number.
+still computes exactly the partial recursive functions. Two cells are
+too few: no program for two cells can even square a number.
 
 ```lean
 theorem partrec_iff_ring {size : Nat} (hsize : 3 ≤ size) (f : Nat →. Nat) :
@@ -114,6 +114,23 @@ The two tapes differ only for a program that goes all the way round: one that
 stays within `size` consecutive cells does exactly the same on a tape of `size`
 cells (`ring_agrees`), and every halting run fits on a long enough one
 (`ring_of_runsToWith`).
+
+**Brainfuck is as fast as a Turing machine, up to a constant factor.** For every
+Turing machine there is a program that reads the input, runs the machine and
+writes what is left on the tape. If the machine takes `n` steps, the program takes
+at most `K * (n + input length + output length + 1)`, where `K` depends only on
+the machine. Bytes are enough for a machine with up to 255 symbols and 255 states.
+
+```lean
+theorem turing_computes (hc : cells.ExactTo bound) (hm : m ≤ bound) (hk : k + 1 ≤ bound)
+    (M : TM0.Machine (Fin (m + 1)) (Fin (k + 1))) :
+    ∃ K, ∀ l, (∀ a ∈ l, a ≠ 0) →
+      (∀ n d out rest, HaltsIn M n (TM0.init l) d → (∀ a ∈ out, a ≠ 0) →
+        d.Tape.right₀ = .mk (out ++ 0 :: rest) →
+        ∃ N ≤ K * (n + l.length + out.length + 1), ∃ t,
+          RunsIn cells N (run M, start l) t ∧ t.output.reverse = out.map Fin.val) ∧
+      ∀ N t, RunsIn cells N (run M, start l) t → ∃ n ≤ N, ∃ d, HaltsIn M n (TM0.init l) d
+```
 
 The proofs contain no `sorry`, and CI checks that every declaration depends
 only on Lean's three standard axioms.
@@ -210,6 +227,15 @@ large, each round either always shrinks it or always lets it grow (`tame_sem`).
 A loop that halts must shrink it. So what a program writes is at most a constant
 times its input.
 
+**Turing machines** (`turing_simulated`). A square of the machine's tape is a block
+of seven cells: the symbol, the state if the head is there, and scratch. One round
+of the main loop takes the state and the symbol apart, writes the new ones and
+moves by one block. `Uniform` says that a bound on the steps holds for every tape
+at once, and it composes, so the bound for a round comes from the bounds for its
+parts (`Theory.Steps`). The other compilers are for proving, not running: they
+hold `2 ^ n` to work on `n`, and that takes at least `2 ^ n - n` steps, since no
+step adds more than one to a cell (`runsIn_le`).
+
 **Decidability on a finite tape** (`ring_halting_decidable`): only finitely many
 configurations can be reached, so a run that never halts must repeat one.
 Searching for a halting step and for a repetition at the same time always ends.
@@ -259,8 +285,8 @@ Brainfuck's informal specification leaves some details open. LeanBF chooses:
 of the language with 8-bit and one-bit cells that differ in nothing else.
 `leanbf --wrap` runs the 8-bit one.
 
-The compiled programs show that a program exists; they are not meant to be run.
-They keep all their data in two numbers built from powers of primes, which are
+The programs compiled from recursive functions show that a program exists; they
+are not meant to be run. They keep all their data in two numbers built from powers of primes, which are
 far too large in practice, and with small cells each number is also written out
 in unary.
 
@@ -289,10 +315,8 @@ The code follows Mathlib's naming conventions. The guard scripts come from
 [lean-guards](https://github.com/bangyen/lean-guards), a submodule at
 `scripts/`.
 
-Pull requests are welcome. Some open directions:
+Pull requests are welcome. One open direction:
 
-- **Faster programs**: the compiled programs are for proving, not running. They
-  hold `2 ^ n` to work on `n`, so even small inputs take far too long.
 - **More verified programs**: `Theory.Blocks`, `Theory.Row` and the decimal reader
   and printer give the parts to build them from.
 

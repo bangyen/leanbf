@@ -17,6 +17,7 @@ import LeanBF.Core.Runner
 import LeanBF.Core.Semantics
 import LeanBF.Core.SmallCompiler
 import LeanBF.Core.State
+import LeanBF.Core.TuringCompiler
 import LeanBF.Core.UnaryCompiler
 
 /-!

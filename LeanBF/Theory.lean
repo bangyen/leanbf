@@ -40,9 +40,12 @@ import LeanBF.Theory.Semantics
 import LeanBF.Theory.Simulate
 import LeanBF.Theory.Simulation
 import LeanBF.Theory.State
+import LeanBF.Theory.Steps
 import LeanBF.Theory.ThreeCells
 import LeanBF.Theory.Trace
 import LeanBF.Theory.Transfer
+import LeanBF.Theory.Turing
+import LeanBF.Theory.TuringIO
 import LeanBF.Theory.Unary
 import LeanBF.Theory.Undecidable
 import LeanBF.Theory.Universal

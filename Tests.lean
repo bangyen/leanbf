@@ -42,6 +42,7 @@ import Tests.State
 import Tests.ThreeCells
 import Tests.Trace
 import Tests.Transfer
+import Tests.Turing
 import Tests.Unary
 import Tests.Undecidable
 import Tests.Universal

@@ -146,6 +146,13 @@ per instruction, with a second set of flags for the next one, so a pass over
 the main loop takes exactly one step. `Unary.program` adds a loader and a
 printer in unary. `Cells.HoldsBit` is all it needs of a cell.
 
+### The Turing Machine Compiler (`LeanBF.Core.TuringCompiler`)
+
+This one keeps the tape a tape, so it is fast. It takes a `Turing.TM0` machine
+from Mathlib, and gives every square seven cells. `Tm.dispatch` finds the state
+and then the symbol, `Tm.act` leaves notes about what to do, and `Tm.settle`
+does it. `Tm.run` adds a loader and a printer.
+
 ### The Ring (`LeanBF.Core.Ring`)
 
 `RingState` is a machine whose tape is a list of fixed length joined at the
@@ -592,6 +599,17 @@ so a few small values already need a counter beyond any feasible simulation.
   `brainfuck_computes`, a program that reads `n` and writes `[x]` exactly
   when `f n` is `x`.
 
+### Time
+
+- `Theory/Steps.lean`: runs with a count of their steps (`RunsIn`), and bounds that
+  hold for a whole family of tapes (`Uniform`). `Takes` looks at the tape from the
+  pointer, so a block need not know where it is.
+- `Theory/Turing.lean`: a round of `Core.TuringCompiler` is a step of the machine,
+  in a bounded number of steps (`body_takes`), and the program halts exactly when
+  the machine does (`turing_simulated`).
+- `Theory/TuringIO.lean`: the same with the loader and the printer
+  (`turing_computes`).
+
 ### Small cells
 
 `Theory/Unary` proves the same result for cells that may hold only a bit. It
@@ -731,7 +749,7 @@ being about the compiler rather than about that construction.
 
 - `LeanBF/Core`: Definitions (Instruction, State, Cells, FinState, Semantics,
   Minsky, Register, Compiler, SmallCompiler, PackedCompiler,
-  UnaryCompiler, DecimalCompiler, Ring, Parser, Runner).
+  UnaryCompiler, DecimalCompiler, TuringCompiler, Ring, Parser, Runner).
 - `LeanBF/Theory`: Theorems. The completeness half — tape algebra, semantics,
   determinism, loop machinery, invariance, the dispatch simulation — the
   undecidability half, in `Trace`, `Embed`, `Transfer`, `Arith`, `Godel`,
